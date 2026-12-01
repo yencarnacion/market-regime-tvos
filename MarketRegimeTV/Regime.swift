@@ -22,7 +22,27 @@ struct RegimeReading: Decodable {
     let tape:TapeReading?
 }
 struct SessionReview: Decodable { let date:String; let close:Date; let spy_pct, qqq_pct:Double?; let regime:RegimeReading?; let breadth:Breadth? }
-struct SpokenEvent: Decodable { let id:String; let at:Date; let text:String }
+struct SpokenEvent: Decodable {
+    let id: String
+    let at: Date
+    let text: String
+    var language: String? = nil
+
+    var englishText: String? {
+        if language == "en" { return text }
+        // Earlier servers publish the confirmed ratings only in this Spanish sentence.
+        // Read the event itself because the live ratings may have changed since confirmation.
+        guard language == nil,
+              let match = text.wholeMatch(of: #/Sesgo (alcista|bajista|neutral)\. Condiciones (favorables|desfavorables|mixtas) para rupturas y (favorables|desfavorables|mixtas) para la reversión al precio medio ponderado por volumen\.( Cobertura limitada\.)?/#)
+        else { return nil }
+        let biases: [Substring: String] = ["alcista": "bullish", "bajista": "bearish", "neutral": "neutral"]
+        let ratings: [Substring: String] = ["favorables": "favorable", "desfavorables": "unfavorable", "mixtas": "mixed"]
+        guard let bias = biases[match.1], let breakouts = ratings[match.2],
+              let reversion = ratings[match.3] else { return nil }
+        let message = "Equity bias is \(bias). Conditions for directional breakouts are \(breakouts). Conditions for reversion to volume-weighted average price are \(reversion)."
+        return match.4 == nil ? message : message + " Market data coverage is limited."
+    }
+}
 
 struct RegimeBoard: View {
     @ObservedObject var feed:MarketFeed

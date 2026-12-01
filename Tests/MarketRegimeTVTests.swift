@@ -97,6 +97,13 @@ final class RegimeClockAndVoiceTests:XCTestCase {
         XCTAssertFalse(gate.accept(next,active:true,address:"A",now:now))
         XCTAssertFalse(gate.accept(event,active:true,address:"A",now:now.addingTimeInterval(80)))
     }
+    func testEnglishSpeechFromCurrentAndLegacyServers() throws {
+        let old = SpokenEvent(id: "one", at: Date(), text: "Sesgo bajista. Condiciones mixtas para rupturas y desfavorables para la reversión al precio medio ponderado por volumen. Cobertura limitada.")
+        XCTAssertEqual(old.englishText, "Equity bias is bearish. Conditions for directional breakouts are mixed. Conditions for reversion to volume-weighted average price are unfavorable. Market data coverage is limited.")
+        let json = #"{"id":"two","at":0,"text":"Equity bias is bullish.","language":"en"}"#
+        XCTAssertEqual(try JSONDecoder().decode(SpokenEvent.self, from: Data(json.utf8)).englishText, "Equity bias is bullish.")
+        XCTAssertNil(SpokenEvent(id: "three", at: Date(), text: "Mensaje desconocido").englishText)
+    }
 }
 
 private final class AudioFixture:URLProtocol {
@@ -109,6 +116,23 @@ private final class AudioFixture:URLProtocol {
         func u16(_ n:UInt16){withUnsafeBytes(of:n.littleEndian){wave.append(contentsOf:$0)}}
         u32(36+8000);wave.append(contentsOf:"WAVEfmt ".utf8);u32(16);u16(1);u16(1);u32(8000);u32(16000);u16(2);u16(16)
         wave.append(contentsOf:"data".utf8);u32(8000);wave.append(Data(repeating:0,count:8000))
+        var payload = request.httpBody
+        if payload == nil, let stream = request.httpBodyStream {
+            stream.open()
+            defer { stream.close() }
+            var data = Data()
+            var buffer = [UInt8](repeating: 0, count: 1024)
+            var bytesRead = stream.read(&buffer, maxLength: buffer.count)
+            while bytesRead > 0 {
+                data.append(contentsOf: buffer.prefix(bytesRead))
+                bytesRead = stream.read(&buffer, maxLength: buffer.count)
+            }
+            payload = data
+        }
+        let body = payload.flatMap { try? JSONDecoder().decode([String:String].self, from: $0) }
+        XCTAssertEqual(body?["response_format"], "wav")
+        XCTAssertEqual(body?["input"], "Voice test.")
+        XCTAssertTrue(["af_", "am_", "bf_", "bm_"].contains { body?["voice"]?.hasPrefix($0) == true })
         let valid=request.httpMethod=="POST" && request.url?.path=="/v1/audio/speech" && request.value(forHTTPHeaderField:"Content-Type")=="application/json"
         client?.urlProtocol(self,didReceive:HTTPURLResponse(url:request.url!,statusCode:valid ? 200:400,httpVersion:nil,headerFields:["Content-Type":"audio/wav"])!,cacheStoragePolicy:.notAllowed)
         client?.urlProtocol(self,didLoad:wave)
@@ -123,7 +147,7 @@ extension RegimeClockAndVoiceTests {
         let session=URLSession(configuration:config)
         defer{session.invalidateAndCancel()}
         let speech=RegimeSpeech(session:session)
-        speech.speak("Prueba")
+        speech.speak("Voice test.")
         var played=false
         for _ in 0..<120{
             if speech.status=="Speaking"{played=true}

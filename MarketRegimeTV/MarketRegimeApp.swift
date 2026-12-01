@@ -3,6 +3,17 @@ import UIKit
 
 @main
 struct MarketRegimeApp: App {
+    init() {
+        let defaults = UserDefaults.standard
+        guard !defaults.bool(forKey: "migratedEnglishVoiceSettings") else { return }
+        if defaults.string(forKey: "kokoroSpeechURL") == "http://10.17.17.99:8880/v1/audio/speech" {
+            defaults.removeObject(forKey: "kokoroSpeechURL")
+        }
+        if let voice = defaults.string(forKey: "kokoroVoice"), !RegimeSpeech.isEnglishVoice(voice) {
+            defaults.removeObject(forKey: "kokoroVoice")
+        }
+        defaults.set(true, forKey: "migratedEnglishVoiceSettings")
+    }
     var body: some Scene { WindowGroup { Dashboard() } }
 }
 

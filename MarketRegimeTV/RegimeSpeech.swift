@@ -37,7 +37,11 @@ private actor PlaybackSession {
 
 @MainActor
 final class RegimeSpeech: NSObject, ObservableObject, AVAudioPlayerDelegate {
-    static let defaultURL="http://10.17.17.99:8880/v1/audio/speech"
+    static let defaultURL = "http://10.17.17.99:9084/v1/audio/speech"
+    static let defaultVoice = "af_heart"
+    static func isEnglishVoice(_ name: String) -> Bool {
+        ["af_", "am_", "bf_", "bm_"].contains { name.hasPrefix($0) }
+    }
     @Published private(set) var status="Ready"
     private var gate=AlertGate()
     private let playback=PlaybackSession()
@@ -49,7 +53,7 @@ final class RegimeSpeech: NSObject, ObservableObject, AVAudioPlayerDelegate {
     func observe(_ event:SpokenEvent?,active:Bool,address:String) async {
         let accepted=gate.accept(event,active:active,address:address,now:Date())
         if !active {stop();return}
-        if accepted, let event { speak(event.text) }
+        if accepted, let message = event?.englishText { speak(message) }
     }
     func stop() {
         let previous=token
@@ -62,7 +66,8 @@ final class RegimeSpeech: NSObject, ObservableObject, AVAudioPlayerDelegate {
         stop()
         let generation=token
         let urlText=UserDefaults.standard.string(forKey:"kokoroSpeechURL") ?? Self.defaultURL
-        let voice=UserDefaults.standard.string(forKey:"kokoroVoice") ?? "ef_dora"
+        let voice=UserDefaults.standard.string(forKey:"kokoroVoice") ?? Self.defaultVoice
+        guard Self.isEnglishVoice(voice) else { status="Enter an English Kokoro voice";return }
         guard let url=URL(string:urlText),["http","https"].contains(url.scheme?.lowercased() ?? ""),url.host != nil else{status="Enter a valid speech endpoint";return}
         status="Requesting audio"
         request=Task {
@@ -70,7 +75,7 @@ final class RegimeSpeech: NSObject, ObservableObject, AVAudioPlayerDelegate {
                 var request=URLRequest(url:url,timeoutInterval:15)
                 request.httpMethod="POST"
                 request.setValue("application/json",forHTTPHeaderField:"Content-Type")
-                request.httpBody=try JSONEncoder().encode(["model":"kokoro","voice":voice,"input":message,"response_format":"mp3"])
+                request.httpBody=try JSONEncoder().encode(["model":"kokoro","voice":voice,"input":message,"response_format":"wav"])
                 let (bytes,response)=try await self.session.data(for:request)
                 guard token==generation, !Task.isCancelled else{return}
                 guard let http=response as? HTTPURLResponse,(200..<300).contains(http.statusCode) else{throw URLError(.badServerResponse)}
@@ -95,17 +100,17 @@ struct VoiceSettings:View {
     @EnvironmentObject private var speech:RegimeSpeech
     @AppStorage("speakRegime") private var enabled=true
     @AppStorage("kokoroSpeechURL") private var endpoint=RegimeSpeech.defaultURL
-    @AppStorage("kokoroVoice") private var voice="ef_dora"
+    @AppStorage("kokoroVoice") private var voice=RegimeSpeech.defaultVoice
     var body:some View {
         VStack(alignment:.leading,spacing:25){
             Text("Spoken regime changes").font(.system(size:48,weight:.semibold))
-            Toggle("Announce confirmed changes in Spanish",isOn:$enabled)
+            Toggle("Announce confirmed changes in English",isOn:$enabled)
             Text("Kokoro speech endpoint").font(.headline)
             TextField("http://host:port/v1/audio/speech",text:$endpoint).keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
-            Text("Kokoro voice").font(.headline)
-            TextField("ef_dora",text:$voice).textInputAutocapitalization(.never).autocorrectionDisabled()
+            Text("English Kokoro voice").font(.headline)
+            TextField(RegimeSpeech.defaultVoice,text:$voice).textInputAutocapitalization(.never).autocorrectionDisabled()
             HStack(spacing:24) {
-                Button("Test voice"){speech.speak("Prueba de voz. Las horas del mercado se presentan en hora de Nueva York.")}
+                Button("Test voice"){speech.speak("Voice test. Market regime alerts are in English. Market times are in New York time.")}
                 Button("Done"){dismiss()}
                 Text(speech.status).font(.system(size:25)).foregroundStyle(Ink.muted)
             }
