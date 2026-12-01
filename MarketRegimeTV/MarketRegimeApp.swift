@@ -1,0 +1,149 @@
+import SwiftUI
+import UIKit
+
+@main
+struct MarketRegimeApp: App {
+    var body: some Scene { WindowGroup { Dashboard() } }
+}
+
+private enum Screen: String, CaseIterable { case overview = "Overview", sectors = "Sectors", markets = "Markets", server = "Server", regime = "Regime" }
+private struct Session: Equatable { let active: Bool; let revision: Int }
+
+struct Dashboard: View {
+    @Environment(\.scenePhase) private var phase
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
+    @AppStorage("sectorRotationSeconds") private var interval = 45
+    @AppStorage("holdDashboard") private var hold = false
+    @State private var openedLive = false
+    @StateObject private var speech = RegimeSpeech()
+    @AppStorage("speakRegime") private var speak = true
+    private enum Slide { case benchmarks, sectors, regime }
+    @State private var slide = Slide.benchmarks
+    @State private var detailSymbol: String?
+    @State private var viewGeneration = 0
+    @StateObject private var feed = MarketFeed()
+    @State private var screen = Screen.overview
+    @FocusState private var navFocus: Screen?
+
+    var body: some View {
+        GeometryReader { proxy in
+            let scale = min(proxy.size.width / 1920, proxy.size.height / 1080)
+            VStack(alignment: .leading, spacing: 0) {
+                HStack(spacing: 15) {
+                    BrandMark()
+                    Text("Market Regime").font(.system(size: 46, weight: .bold)).tracking(-1.5)
+                    HStack(spacing: 10) {
+                        Circle().fill(statusColor).frame(width: 12, height: 12)
+                        Text(headerStatus).font(.system(size: 25, weight: .medium)).foregroundStyle(Ink.muted)
+                    }.padding(.leading, 16)
+                    Spacer()
+                    ForEach(Screen.allCases, id: \.self) { tab in
+                        Button(tab.rawValue) { select(tab) }
+                            .buttonStyle(RemoteStyle(selected: screen == tab))
+                            .focused($navFocus, equals: tab)
+                            .accessibilityAddTraits(screen == tab ? .isSelected : [])
+                    }
+                }.frame(height: 73).focusSection()
+                Rectangle().fill(Ink.border).frame(height: 1.5).padding(.top, 18).padding(.bottom, 34)
+                switch screen {
+                case .overview:
+                    if let detailSymbol, let q = feed.snapshot?.equities.first(where: { $0.symbol == detailSymbol }) {
+                        BenchmarkDetail(quote:q,chart:feed.snapshot?.benchmarkChart,held:feed.state.holdsOldValues) { select(.overview); navFocus = .overview }
+                    } else if slide == .regime && feed.snapshot?.session != nil { RegimeBoard(feed:feed) }
+                    else if slide == .sectors && hasSectors { SectorBoard(feed:feed) }
+                    else { Overview(feed:feed) { detailSymbol = $0 } }
+                case .sectors: SectorBoard(feed:feed)
+                case .regime: RegimeBoard(feed:feed)
+                case .markets: MarketsScreen(feed: feed)
+                case .server: ServerScreen(feed: feed) { select(.overview); navFocus = .overview }
+                }
+                Spacer(minLength: 12)
+                Rectangle().fill(Ink.border).frame(height: 1.5).padding(.bottom, 18)
+                HStack(spacing: 15) {
+                    Image(systemName: "waveform.path.ecg").foregroundStyle(Ink.mint)
+                    Text(footer).font(.system(size: 24, weight: .medium)).foregroundStyle(Ink.muted)
+                    Spacer()
+                    if screen == .overview && detailSymbol == nil && canCycle {
+                        Button(hold ? "Resume rotation" : "Hold view · \(interval)s") { hold.toggle() }
+                            .buttonStyle(RemoteStyle(selected:hold))
+                    }
+                    if let date = feed.snapshot?.generatedAt {
+                        Text(Format.header(date)).font(valueFont(25)).foregroundStyle(Ink.paper)
+                    }
+                }
+            }
+            .padding(.horizontal, 84).padding(.vertical, 55)
+            .frame(width: 1920, height: 1080).foregroundStyle(Ink.paper)
+            .scaleEffect(scale).position(x: proxy.size.width/2, y: proxy.size.height/2)
+        }.background(Ink.background).ignoresSafeArea().preferredColorScheme(.dark)
+            .environment(\.timeZone, TimeZone(identifier:"America/New_York")!)
+            .environmentObject(speech)
+            .onChange(of: feed.state) { _, state in
+                if state == .receiving && !openedLive && feed.snapshot?.session != nil {
+                    openedLive = true
+                    select(.overview)
+                    slide = .regime
+                    navFocus = .overview
+                } else if state == .demo { openedLive = false }
+            }
+            .task(id: VoiceUpdate(live: phase == .active && feed.state == .receiving && speak, event: feed.snapshot?.announcement?.id, address:feed.address)) {
+                await speech.observe(feed.snapshot?.announcement, active:phase == .active && feed.state == .receiving && speak, address:feed.address)
+            }
+            .defaultFocus($navFocus, .overview)
+            .task(id: Session(active: phase == .active, revision: feed.revision)) {
+                UIApplication.shared.isIdleTimerDisabled = phase == .active
+                await feed.monitor(active: phase == .active)
+            }
+            .task(id: Rotation(enabled: canRotate, interval: interval, generation: viewGeneration, feedRevision:feed.revision)) {
+                guard canRotate else { return }
+                while !Task.isCancelled {
+                    do { try await Task.sleep(for:.seconds(interval)) } catch { return }
+                    guard !Task.isCancelled && canRotate else { return }
+                    switch slide {
+                    case .benchmarks: slide = hasSectors ? .sectors : .regime
+                    case .sectors: slide = feed.snapshot?.session == nil ? .benchmarks : .regime
+                    case .regime: slide = .benchmarks
+                    }
+                }
+            }
+            .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
+            .onExitCommand(perform: screen == .overview && detailSymbol == nil && slide == .benchmarks ? nil : { select(.overview); navFocus = .overview })
+    }
+
+    private struct VoiceUpdate: Equatable { let live:Bool; let event:String?; let address:String }
+    private var headerStatus: String {
+        if feed.state == .receiving, let s = feed.snapshot?.session { return s.displayPhase + " · NY" }
+        return feed.state.label
+    }
+    private struct Rotation: Equatable { let enabled:Bool; let interval, generation, feedRevision:Int }
+    private var hasSectors: Bool { feed.snapshot?.session?.phase != "closed" && feed.snapshot?.sectors?.contains { $0.changePct != nil && $0.state == "current" } == true }
+    private var canCycle: Bool { hasSectors || (feed.snapshot?.session != nil && feed.snapshot?.benchmarkChart != nil) }
+    private var canRotate: Bool {
+        screen == .overview && detailSymbol == nil && !hold && !voiceOver && phase == .active &&
+        !feed.state.holdsOldValues && canCycle && interval > 0
+    }
+    private func select(_ tab: Screen) {
+        screen = tab
+        detailSymbol = nil
+        slide = .benchmarks
+        viewGeneration += 1
+    }
+
+    private var statusColor: Color {
+        switch feed.state { case .receiving: return Ink.mint; case .demo, .retrying: return Ink.amber; default: return Ink.muted }
+    }
+
+    private var footer: String {
+        switch feed.state {
+        case .demo: return "Sample session  ·  Open Server to connect your live feed"
+        case .retrying: return "Server disconnected  ·  Retrying automatically"
+        case .connecting: return "Connecting to the market server"
+        case .paused: return "Connection paused"
+        case .receiving:
+            guard let s = feed.snapshot else { return "Waiting for observations" }
+            let issues = s.sources.filter { !["ok","closed"].contains($0.value.status) }.keys.sorted()
+            if !issues.isEmpty { return "Check feeds in Server  ·  " + issues.map(\.capitalized).joined(separator: ", ") }
+            return "Alpaca " + s.equityFeed.uppercased() + "  /  Databento " + s.indexDataset
+        }
+    }
+}

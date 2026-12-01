@@ -1,0 +1,49 @@
+name: MarketRegimeTV
+options:
+  deploymentTarget:
+    tvOS: "17.0"
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    DEVELOPMENT_TEAM: C82QQM36G7
+    CODE_SIGN_STYLE: Automatic
+    TARGETED_DEVICE_FAMILY: "3"
+targets:
+  MarketRegimeTV:
+    type: application
+    platform: tvOS
+    sources: [MarketRegimeTV]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.yencarnacion.marketregimetv
+        MARKETING_VERSION: "1.0"
+        CURRENT_PROJECT_VERSION: "1"
+        INFOPLIST_FILE: MarketRegimeTV/Info.plist
+        ASSETCATALOG_COMPILER_APPICON_NAME: "TV Assets"
+  MarketRegimeTVTests:
+    type: bundle.unit-test
+    platform: tvOS
+    sources: [Tests]
+    dependencies:
+      - target: MarketRegimeTV
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: com.yencarnacion.marketregimetv.tests
+  MarketRegimeTVUITests:
+    type: bundle.ui-testing
+    platform: tvOS
+    sources: [UITests]
+    dependencies:
+      - target: MarketRegimeTV
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: com.yencarnacion.marketregimetv.uitests
+schemes:
+  MarketRegimeTV:
+    build:
+      targets:
+        MarketRegimeTV: all
+    test:
+      targets: [MarketRegimeTVTests, MarketRegimeTVUITests]

@@ -1,0 +1,556 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		031D177F119AE6B1B451DC91 /* MarketRegimeTVTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D6B81D3C923D620327807526 /* MarketRegimeTVTests.swift */; };
+		0BDDECF156EF66BC3D2652D5 /* Style.swift in Sources */ = {isa = PBXBuildFile; fileRef = 996B11E6DC4CC8B0D727FCE6 /* Style.swift */; };
+		24B69FC11B29CF95F688165E /* Sectors.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4EF19036499BBF505F984930 /* Sectors.swift */; };
+		3AF4168E9AD90F9B55B1EF7B /* Screens.swift in Sources */ = {isa = PBXBuildFile; fileRef = A432B1419D44E3C36D9A9B5A /* Screens.swift */; };
+		4BFCCBDA8D166F8B750064D7 /* Overview.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9638C1E2F46F26D0A54C9115 /* Overview.swift */; };
+		658A420AE64C6D2225BE6621 /* Demo.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA04B7A533B00F8345378CE7 /* Demo.swift */; };
+		672C6657509041C30411FB7A /* MarketFeed.swift in Sources */ = {isa = PBXBuildFile; fileRef = D89910A1BBC89F93F0752CC2 /* MarketFeed.swift */; };
+		72287FDDB02AA1C93965A6B2 /* RemoteNavigationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5D6CE10DB189D4A50C13F718 /* RemoteNavigationTests.swift */; };
+		929FEEE26ACA99863B9F982D /* Regime.swift in Sources */ = {isa = PBXBuildFile; fileRef = 74BF4902D7C33F94C0DD900B /* Regime.swift */; };
+		A5808CC6C917DED39819B251 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = FD828BC8629557071BDCBFF5 /* Assets.xcassets */; };
+		ACD587A68F57EB626FE4AE25 /* MarketData.swift in Sources */ = {isa = PBXBuildFile; fileRef = C7BEADCEB8B803414E463947 /* MarketData.swift */; };
+		CD4C4DAD47900255B0E908F7 /* RegimeSpeech.swift in Sources */ = {isa = PBXBuildFile; fileRef = 87050D67A30DE1736784A8F7 /* RegimeSpeech.swift */; };
+		D45B553B04ED8E56CAA42B53 /* MarketRegimeApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 65BD502BDD6FB5AD73DA2E39 /* MarketRegimeApp.swift */; };
+		E361E691B325C21AA3A3169C /* SessionCharts.swift in Sources */ = {isa = PBXBuildFile; fileRef = 08F62531D828788527DBDA21 /* SessionCharts.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		ACE480819B03D4B7A1439640 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = B39FDCC2BE8249117CCB5009 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 6D6E3332D7617AD21CB42E2B;
+			remoteInfo = MarketRegimeTV;
+		};
+		F0D14D267A32D314B269ACD8 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = B39FDCC2BE8249117CCB5009 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 6D6E3332D7617AD21CB42E2B;
+			remoteInfo = MarketRegimeTV;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXFileReference section */
+		08F62531D828788527DBDA21 /* SessionCharts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SessionCharts.swift; sourceTree = "<group>"; };
+		3F26A7804D97608240CE5766 /* MarketRegimeTV.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = MarketRegimeTV.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		49E46FF71240B86BEC1CF7FF /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		4EF19036499BBF505F984930 /* Sectors.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sectors.swift; sourceTree = "<group>"; };
+		4F339E54F2B950B36EC57EFA /* MarketRegimeTVTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = MarketRegimeTVTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		5D6CE10DB189D4A50C13F718 /* RemoteNavigationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RemoteNavigationTests.swift; sourceTree = "<group>"; };
+		65BD502BDD6FB5AD73DA2E39 /* MarketRegimeApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MarketRegimeApp.swift; sourceTree = "<group>"; };
+		74BF4902D7C33F94C0DD900B /* Regime.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Regime.swift; sourceTree = "<group>"; };
+		82752DFBA729C53D97C9329B /* MarketRegimeTVUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = MarketRegimeTVUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		87050D67A30DE1736784A8F7 /* RegimeSpeech.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RegimeSpeech.swift; sourceTree = "<group>"; };
+		9638C1E2F46F26D0A54C9115 /* Overview.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Overview.swift; sourceTree = "<group>"; };
+		996B11E6DC4CC8B0D727FCE6 /* Style.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Style.swift; sourceTree = "<group>"; };
+		A432B1419D44E3C36D9A9B5A /* Screens.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Screens.swift; sourceTree = "<group>"; };
+		BA04B7A533B00F8345378CE7 /* Demo.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Demo.swift; sourceTree = "<group>"; };
+		C7BEADCEB8B803414E463947 /* MarketData.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MarketData.swift; sourceTree = "<group>"; };
+		D6B81D3C923D620327807526 /* MarketRegimeTVTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MarketRegimeTVTests.swift; sourceTree = "<group>"; };
+		D89910A1BBC89F93F0752CC2 /* MarketFeed.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MarketFeed.swift; sourceTree = "<group>"; };
+		FD828BC8629557071BDCBFF5 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXGroup section */
+		0423BD5B0A9A78A0B04F5AD6 /* UITests */ = {
+			isa = PBXGroup;
+			children = (
+				5D6CE10DB189D4A50C13F718 /* RemoteNavigationTests.swift */,
+			);
+			path = UITests;
+			sourceTree = "<group>";
+		};
+		15DD1716AF1EA5753C417DA0 /* Tests */ = {
+			isa = PBXGroup;
+			children = (
+				D6B81D3C923D620327807526 /* MarketRegimeTVTests.swift */,
+			);
+			path = Tests;
+			sourceTree = "<group>";
+		};
+		9D7D343136E39928576FEFB2 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				3F26A7804D97608240CE5766 /* MarketRegimeTV.app */,
+				4F339E54F2B950B36EC57EFA /* MarketRegimeTVTests.xctest */,
+				82752DFBA729C53D97C9329B /* MarketRegimeTVUITests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		A659378050817901C705BD6C = {
+			isa = PBXGroup;
+			children = (
+				FAA1F684A330FB01E2D3CB25 /* MarketRegimeTV */,
+				15DD1716AF1EA5753C417DA0 /* Tests */,
+				0423BD5B0A9A78A0B04F5AD6 /* UITests */,
+				9D7D343136E39928576FEFB2 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		FAA1F684A330FB01E2D3CB25 /* MarketRegimeTV */ = {
+			isa = PBXGroup;
+			children = (
+				FD828BC8629557071BDCBFF5 /* Assets.xcassets */,
+				BA04B7A533B00F8345378CE7 /* Demo.swift */,
+				49E46FF71240B86BEC1CF7FF /* Info.plist */,
+				C7BEADCEB8B803414E463947 /* MarketData.swift */,
+				D89910A1BBC89F93F0752CC2 /* MarketFeed.swift */,
+				65BD502BDD6FB5AD73DA2E39 /* MarketRegimeApp.swift */,
+				9638C1E2F46F26D0A54C9115 /* Overview.swift */,
+				74BF4902D7C33F94C0DD900B /* Regime.swift */,
+				87050D67A30DE1736784A8F7 /* RegimeSpeech.swift */,
+				A432B1419D44E3C36D9A9B5A /* Screens.swift */,
+				4EF19036499BBF505F984930 /* Sectors.swift */,
+				08F62531D828788527DBDA21 /* SessionCharts.swift */,
+				996B11E6DC4CC8B0D727FCE6 /* Style.swift */,
+			);
+			path = MarketRegimeTV;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		6ABC3EC414F14A0C65707B24 /* MarketRegimeTVTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = AA0437A4AB14050880CF55EA /* Build configuration list for PBXNativeTarget "MarketRegimeTVTests" */;
+			buildPhases = (
+				64D0592C144C23F546267CB9 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				61F3ECBF844EAC26A89DCB58 /* PBXTargetDependency */,
+			);
+			name = MarketRegimeTVTests;
+			packageProductDependencies = (
+			);
+			productName = MarketRegimeTVTests;
+			productReference = 4F339E54F2B950B36EC57EFA /* MarketRegimeTVTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+		6D6E3332D7617AD21CB42E2B /* MarketRegimeTV */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 6C2C46DAA1CA69B64EBA1004 /* Build configuration list for PBXNativeTarget "MarketRegimeTV" */;
+			buildPhases = (
+				66B6650B387D417B79B7EEDB /* Sources */,
+				6BDF0205DE62BE06C39EAD1C /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = MarketRegimeTV;
+			packageProductDependencies = (
+			);
+			productName = MarketRegimeTV;
+			productReference = 3F26A7804D97608240CE5766 /* MarketRegimeTV.app */;
+			productType = "com.apple.product-type.application";
+		};
+		A58C922B63905A379AC770BF /* MarketRegimeTVUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 96E0B2741EF417982462EEAE /* Build configuration list for PBXNativeTarget "MarketRegimeTVUITests" */;
+			buildPhases = (
+				348AF34939C3ADD4D5D43668 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				3CFB487FD8D1CE0BB555A70E /* PBXTargetDependency */,
+			);
+			name = MarketRegimeTVUITests;
+			packageProductDependencies = (
+			);
+			productName = MarketRegimeTVUITests;
+			productReference = 82752DFBA729C53D97C9329B /* MarketRegimeTVUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		B39FDCC2BE8249117CCB5009 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1430;
+				TargetAttributes = {
+					6ABC3EC414F14A0C65707B24 = {
+						DevelopmentTeam = C82QQM36G7;
+						ProvisioningStyle = Automatic;
+					};
+					6D6E3332D7617AD21CB42E2B = {
+						DevelopmentTeam = C82QQM36G7;
+						ProvisioningStyle = Automatic;
+					};
+					A58C922B63905A379AC770BF = {
+						DevelopmentTeam = C82QQM36G7;
+						ProvisioningStyle = Automatic;
+						TestTargetID = 6D6E3332D7617AD21CB42E2B;
+					};
+				};
+			};
+			buildConfigurationList = 537F9FF8A49E7B8370D73F3B /* Build configuration list for PBXProject "MarketRegimeTV" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = A659378050817901C705BD6C;
+			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 9D7D343136E39928576FEFB2 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				6D6E3332D7617AD21CB42E2B /* MarketRegimeTV */,
+				6ABC3EC414F14A0C65707B24 /* MarketRegimeTVTests */,
+				A58C922B63905A379AC770BF /* MarketRegimeTVUITests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		6BDF0205DE62BE06C39EAD1C /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A5808CC6C917DED39819B251 /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		348AF34939C3ADD4D5D43668 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				72287FDDB02AA1C93965A6B2 /* RemoteNavigationTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		64D0592C144C23F546267CB9 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				031D177F119AE6B1B451DC91 /* MarketRegimeTVTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		66B6650B387D417B79B7EEDB /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				658A420AE64C6D2225BE6621 /* Demo.swift in Sources */,
+				ACD587A68F57EB626FE4AE25 /* MarketData.swift in Sources */,
+				672C6657509041C30411FB7A /* MarketFeed.swift in Sources */,
+				D45B553B04ED8E56CAA42B53 /* MarketRegimeApp.swift in Sources */,
+				4BFCCBDA8D166F8B750064D7 /* Overview.swift in Sources */,
+				929FEEE26ACA99863B9F982D /* Regime.swift in Sources */,
+				CD4C4DAD47900255B0E908F7 /* RegimeSpeech.swift in Sources */,
+				3AF4168E9AD90F9B55B1EF7B /* Screens.swift in Sources */,
+				24B69FC11B29CF95F688165E /* Sectors.swift in Sources */,
+				E361E691B325C21AA3A3169C /* SessionCharts.swift in Sources */,
+				0BDDECF156EF66BC3D2652D5 /* Style.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		3CFB487FD8D1CE0BB555A70E /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 6D6E3332D7617AD21CB42E2B /* MarketRegimeTV */;
+			targetProxy = F0D14D267A32D314B269ACD8 /* PBXContainerItemProxy */;
+		};
+		61F3ECBF844EAC26A89DCB58 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 6D6E3332D7617AD21CB42E2B /* MarketRegimeTV */;
+			targetProxy = ACE480819B03D4B7A1439640 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		028C29B9020BDD7C538DC676 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.yencarnacion.marketregimetv.uitests;
+				SDKROOT = appletvos;
+				TARGETED_DEVICE_FAMILY = 3;
+				TEST_TARGET_NAME = MarketRegimeTV;
+			};
+			name = Release;
+		};
+		0C9731C85AC7F890E3E83EBF /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.yencarnacion.marketregimetv.uitests;
+				SDKROOT = appletvos;
+				TARGETED_DEVICE_FAMILY = 3;
+				TEST_TARGET_NAME = MarketRegimeTV;
+			};
+			name = Debug;
+		};
+		1AD66A8DDEEA37EFA68FDB28 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = "TV Assets";
+				ASSETCATALOG_COMPILER_LAUNCHIMAGE_NAME = LaunchImage;
+				CURRENT_PROJECT_VERSION = 1;
+				INFOPLIST_FILE = MarketRegimeTV/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.yencarnacion.marketregimetv;
+				SDKROOT = appletvos;
+				TARGETED_DEVICE_FAMILY = 3;
+			};
+			name = Release;
+		};
+		1EF3BADE3FB6ACD550201F8B /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_STYLE = Automatic;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				DEVELOPMENT_TEAM = C82QQM36G7;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = appletvos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 3;
+				TVOS_DEPLOYMENT_TARGET = 17.0;
+			};
+			name = Debug;
+		};
+		8D28A5A3DA38D7D822DDA3B6 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.yencarnacion.marketregimetv.tests;
+				SDKROOT = appletvos;
+				TARGETED_DEVICE_FAMILY = 3;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/MarketRegimeTV.app/MarketRegimeTV";
+			};
+			name = Release;
+		};
+		92A500F4C6E2E6E968460015 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.yencarnacion.marketregimetv.tests;
+				SDKROOT = appletvos;
+				TARGETED_DEVICE_FAMILY = 3;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/MarketRegimeTV.app/MarketRegimeTV";
+			};
+			name = Debug;
+		};
+		977D3AB360CCA24477A014CC /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = "TV Assets";
+				ASSETCATALOG_COMPILER_LAUNCHIMAGE_NAME = LaunchImage;
+				CURRENT_PROJECT_VERSION = 1;
+				INFOPLIST_FILE = MarketRegimeTV/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.yencarnacion.marketregimetv;
+				SDKROOT = appletvos;
+				TARGETED_DEVICE_FAMILY = 3;
+			};
+			name = Debug;
+		};
+		A6D2E97365D82D8B75A58432 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_STYLE = Automatic;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				DEVELOPMENT_TEAM = C82QQM36G7;
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = appletvos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 3;
+				TVOS_DEPLOYMENT_TARGET = 17.0;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		537F9FF8A49E7B8370D73F3B /* Build configuration list for PBXProject "MarketRegimeTV" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				1EF3BADE3FB6ACD550201F8B /* Debug */,
+				A6D2E97365D82D8B75A58432 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		6C2C46DAA1CA69B64EBA1004 /* Build configuration list for PBXNativeTarget "MarketRegimeTV" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				977D3AB360CCA24477A014CC /* Debug */,
+				1AD66A8DDEEA37EFA68FDB28 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		96E0B2741EF417982462EEAE /* Build configuration list for PBXNativeTarget "MarketRegimeTVUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				0C9731C85AC7F890E3E83EBF /* Debug */,
+				028C29B9020BDD7C538DC676 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		AA0437A4AB14050880CF55EA /* Build configuration list for PBXNativeTarget "MarketRegimeTVTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				92A500F4C6E2E6E968460015 /* Debug */,
+				8D28A5A3DA38D7D822DDA3B6 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = B39FDCC2BE8249117CCB5009 /* Project object */;
+}
