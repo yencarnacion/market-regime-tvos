@@ -9,12 +9,14 @@ struct Quote: Decodable, Identifiable {
     var change5mPct: Double? = nil
     var change15mPct: Double? = nil
     var previousClose: Double? = nil
+    var phaseChangePct: Double? = nil
     var name: String? = nil
     var vsSPY: Double? = nil
     var id: String { symbol }
 
     enum CodingKeys: String, CodingKey {
         case symbol, value, state, asOf = "as_of", changePct = "change_pct"
+        case phaseChangePct = "phase_change_pct"
         case previousClose = "previous_close", name, vsSPY = "vs_spy_pp"
         case change5mPct = "change_5m_pct", change15mPct = "change_15m_pct"
     }
@@ -55,10 +57,13 @@ struct MarketSnapshot: Decodable {
     var macro: [Quote]? = nil
     var pressure: [PressurePoint]? = nil
     var announcement: SpokenEvent? = nil
+    var vixChart: VIXSessionChart? = nil
     var phaseChart: PhasePrices? = nil
+    var cachedCloses: ClosingPrices? = nil
     var vix: Quote? { indices.first { $0.symbol == "VIX" } }
 
     enum CodingKeys: String, CodingKey {
+        case vixChart = "vix_chart"
         case session, regime, macro, announcement, lastSession = "last_session", pressure = "price_pressure", phaseChart = "phase_chart"
         case version = "schema_version", generatedAt = "generated_at", equityFeed = "equity_feed"
         case benchmarkChart = "benchmark_chart", sectors, sectorBenchmark = "sector_benchmark"
@@ -126,21 +131,81 @@ struct VIXPoint: Equatable {
     let value: Double
 }
 
-struct VIXHistory {
-    private(set) var points: [VIXPoint] = []
+struct RegularSessionPrices: Codable, Equatable {
+    let start, end: Date
+    var open: Double?
+    var closes: [Double?] = []
 
-    mutating func append(_ quote: Quote?) {
-        guard let quote, quote.symbol == "VIX", let t = quote.asOf, let value = quote.value,
-              value.isFinite, quote.state != "unavailable" else { return }
-        if let last = points.last {
-            if t < last.time { return }
-            if t == last.time {
-                if value == last.value { return }
-                points.removeLast()
+    mutating func fillGaps(from cached: RegularSessionPrices?) {
+        guard let cached, cached.start == start, cached.end == end else { return }
+        if open == nil { open = cached.open }
+        for i in cached.closes.indices where cached.closes[i] != nil {
+            if i >= closes.count {
+                closes.append(contentsOf: cached.closes[closes.count...])
+                break
             }
+            if closes[i] == nil { closes[i] = cached.closes[i] }
         }
-        points.removeAll { t.timeIntervalSince($0.time) > 900 }
-        points.append(VIXPoint(time: t, value: value))
+    }
+
+    mutating func record(_ value: Double, at date: Date, coveredFrom: Date?) {
+        guard date >= start, date < end else { return }
+        let index = Int(date.timeIntervalSince(start) / 60)
+        guard index < 600 else { return }
+        if closes.count <= index {
+            closes.append(contentsOf: repeatElement(nil, count: index + 1 - closes.count))
+        }
+        if open == nil, index < 3, let coveredFrom, coveredFrom <= start {
+            open = value
+        }
+        closes[index] = value
+    }
+}
+
+struct VIXSessionChart: Codable, Equatable {
+    var current: RegularSessionPrices
+    var prior: RegularSessionPrices?
+}
+
+struct VIXChartCache: Codable {
+    let address: String
+    let chart: VIXSessionChart
+}
+
+struct VIXSpikeDetector {
+    private var points: [VIXPoint] = []
+    private var lastAlert: [Bool: Date] = [:]
+
+    mutating func observe(_ quote: Quote?, now: Date) -> String? {
+        guard let q = quote, q.symbol == "VIX", q.state == "current", let at = q.asOf,
+              let value = q.value, value.isFinite, value > 0,
+              (-2...45).contains(now.timeIntervalSince(at)) else {
+            points.removeAll()
+            return nil
+        }
+        if let previous = points.last {
+            guard at > previous.time else { return nil }
+            if at.timeIntervalSince(previous.time) > 60 { points.removeAll() }
+        }
+        points.removeAll { at.timeIntervalSince($0.time) > 300 }
+        points.append(VIXPoint(time: at, value: value))
+        guard points.count >= 4 else { return nil }
+        // Two publications at each end keep a single bad print from triggering either direction.
+        let confirming = points[points.count - 2].value
+        for index in stride(from: points.count - 4, through: 0, by: -1) {
+            let a = points[index], b = points[index + 1]
+            let up = value > max(a.value, b.value)
+            let base = up ? max(a.value, b.value) : min(a.value, b.value)
+            let sustained = up ? min(value, confirming) - base : base - max(value, confirming)
+            guard sustained + 1e-9 >= max(1, base * 0.05) else { continue }
+            if let last = lastAlert[up], at.timeIntervalSince(last) < 600 { continue }
+            lastAlert[up] = at
+            points = Array(points.suffix(2))
+            let seconds = Int(ceil(at.timeIntervalSince(a.time)))
+            return "Spot VIX " + (up ? "jumped " : "fell ") + Format.number(abs(value - base))
+                + " points to " + Format.number(value) + " in " + String(seconds) + " seconds."
+        }
+        return nil
     }
 }
 
@@ -160,23 +225,131 @@ struct SessionChart: Decodable {
         guard let at = quote.asOf, Self.easternCalendar.isDate(start, inSameDayAs:at) else { return nil }
         return quote.previousClose
     }
-    func returns(for quote: Quote, priorSession: Bool = false) -> [Double?] {
-        guard let base = baseline(quote), base > 0 else { return [] }
-        let series = priorSession ? prior?.closes[quote.symbol] : closes[quote.symbol]
-        return (series ?? []).map { price in price.map { 100 * ($0 - base) / base } }
-    }
     static let easternCalendar: Calendar = {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(identifier: "America/New_York")!
         return calendar
     }()
-    var timeRange: String {
-        let last = through > start ? through : end
-        return Format.time(start) + " – " + Format.time(last) + " ET"
-    }
+
 }
 
 func chartExtent(_ magnitude: Double) -> Double {
     let step = magnitude > 4 ? 1.0 : magnitude > 1 ? 0.5 : 0.25
     return max(step, ceil(magnitude / step) * step)
+}
+
+extension RegularSessionPrices {
+    // Bars are stamped at the start of each minute. The last slot ends at the bell.
+    var closingValue: Double? {
+        let minutes = Int(end.timeIntervalSince(start) / 60)
+        guard minutes > 0, closes.count >= minutes else { return nil }
+        return closes[minutes - 1]
+    }
+}
+
+struct ClosingPrices: Codable, Equatable {
+    let address: String
+    let end: Date
+    var prices: [String: Double]
+}
+
+struct RegularHistory {
+    let session: RegularSessionPrices
+    let prior: RegularSessionPrices?
+    let reference: Double?
+
+    var reportedClose: Double? = nil
+    var priorReportedClose: Double? = nil
+
+    func plotValues(_ day: RegularSessionPrices?, close: Double?) -> [Double?] {
+        guard let day else { return [] }
+        guard let close else { return day.closes }
+        let count = Int(day.end.timeIntervalSince(day.start) / 60)
+        guard (1...600).contains(count) else { return day.closes }
+        var values = Array(day.closes.prefix(count))
+        values.append(contentsOf: repeatElement(nil, count: count - values.count))
+        values.append(close)
+        return values
+    }
+
+    func timeRange(completed: Bool) -> String {
+        let last = completed ? session.end : session.start.addingTimeInterval(Double(session.closes.count) * 60)
+        return Format.time(session.start) + " – " + Format.time(min(last, session.end)) + " ET"
+    }
+}
+
+extension MarketSnapshot {
+    var showsRegularClose: Bool {
+        switch session?.phase {
+        case "regular": return false
+        case "premarket", "afterhours", "overnight", "closed": return true
+        default:
+            guard let chart = benchmarkChart else { return false }
+            return generatedAt < chart.start || generatedAt >= chart.end
+        }
+    }
+
+    func benchmarkHistory(_ quote: Quote) -> RegularHistory? {
+        guard let chart = benchmarkChart else { return nil }
+        let day = RegularSessionPrices(start: chart.start, end: chart.end, closes: chart.closes[quote.symbol] ?? [])
+        let prior = chart.prior.map { RegularSessionPrices(start: $0.start, end: $0.end, closes: $0.closes[quote.symbol] ?? []) }
+        let base = chart.baseline(quote)
+        guard var history = regularHistory(day, prior: prior, reference: base) else { return nil }
+        if history.prior != nil { history.priorReportedClose = base }
+        if showsRegularClose {
+            history.reportedClose = reportedClose(for: quote, at: history.session.end)
+        }
+        return history
+    }
+
+    func volatilityHistory(_ chart: VIXSessionChart?) -> RegularHistory? {
+        guard let chart else { return nil }
+        return regularHistory(chart.current, prior: chart.prior, reference: chart.current.open)
+    }
+
+    private func regularHistory(_ day: RegularSessionPrices, prior: RegularSessionPrices?, reference: Double?) -> RegularHistory? {
+        if showsRegularClose {
+            let lastClose = session?.last_close
+            func matches(_ candidate: RegularSessionPrices) -> Bool {
+                candidate.end <= generatedAt && (lastClose == nil || candidate.end == lastClose)
+            }
+            if matches(day) { return RegularHistory(session: day, prior: prior, reference: reference) }
+            if let prior, matches(prior) { return RegularHistory(session: prior, prior: nil, reference: prior.open) }
+            return nil
+        }
+        if session?.phase == "regular", let open = session?.start, open != day.start { return nil }
+        return RegularHistory(session: day, prior: prior, reference: reference)
+    }
+
+    func reportedClose(for quote: Quote, at end: Date) -> Double? {
+        let review = lastSession?.close == end ? lastSession : nil
+        if let price = review?.prices?[quote.symbol], price > 0 { return price }
+        // Older servers expose the same daily close via the phase comparison.
+        if session?.last_close == end, let start = session?.start, let at = quote.asOf,
+           at >= start, at <= generatedAt {
+            switch session?.phase {
+            case "premarket", "overnight":
+                if let base = quote.previousClose, base > 0 { return base }
+            case "afterhours":
+                if start == end, at > end, let pct = quote.phaseChangePct, pct > -100, let value = quote.value, value > 0 {
+                    return value / (1 + pct / 100)
+                }
+            default: break
+            }
+        }
+        if cachedCloses?.end == end, let price = cachedCloses?.prices[quote.symbol] { return price }
+        if let chart = benchmarkChart, chart.end == end, let base = chart.previous_closes?[quote.symbol] {
+            let pct = quote.symbol == "SPY" ? review?.spy_pct : quote.symbol == "QQQ" ? review?.qqq_pct : nil
+            if let pct { return base * (1 + pct / 100) }
+        }
+        return nil
+    }
+
+    // The live quote may continue for hours after the chart has stopped.
+    func laterQuote(_ quote: Quote?, close: Date?) -> String? {
+        guard showsRegularClose, let close = close ?? session?.last_close,
+              let quote, let value = quote.value, let at = quote.asOf,
+              at > close, at <= generatedAt else { return nil }
+        return "Latest " + Format.number(value) + "  ·  " + Format.when(at)
+    }
 }

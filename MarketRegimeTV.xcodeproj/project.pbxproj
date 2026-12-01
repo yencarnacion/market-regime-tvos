@@ -9,8 +9,10 @@
 /* Begin PBXBuildFile section */
 		031D177F119AE6B1B451DC91 /* MarketRegimeTVTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D6B81D3C923D620327807526 /* MarketRegimeTVTests.swift */; };
 		0BDDECF156EF66BC3D2652D5 /* Style.swift in Sources */ = {isa = PBXBuildFile; fileRef = 996B11E6DC4CC8B0D727FCE6 /* Style.swift */; };
+		0DCB1B474797B5F076FC05E6 /* KSPlayer in Frameworks */ = {isa = PBXBuildFile; productRef = 18EEC629E63AF46825F32558 /* KSPlayer */; };
 		24B69FC11B29CF95F688165E /* Sectors.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4EF19036499BBF505F984930 /* Sectors.swift */; };
 		3AF4168E9AD90F9B55B1EF7B /* Screens.swift in Sources */ = {isa = PBXBuildFile; fileRef = A432B1419D44E3C36D9A9B5A /* Screens.swift */; };
+		4A4A7C401113CBC8C735D1B3 /* MarketAlertCue.swift in Sources */ = {isa = PBXBuildFile; fileRef = 17B232A6870343CF2A373A13 /* MarketAlertCue.swift */; };
 		4BFCCBDA8D166F8B750064D7 /* Overview.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9638C1E2F46F26D0A54C9115 /* Overview.swift */; };
 		658A420AE64C6D2225BE6621 /* Demo.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA04B7A533B00F8345378CE7 /* Demo.swift */; };
 		672C6657509041C30411FB7A /* MarketFeed.swift in Sources */ = {isa = PBXBuildFile; fileRef = D89910A1BBC89F93F0752CC2 /* MarketFeed.swift */; };
@@ -21,6 +23,7 @@
 		CD4C4DAD47900255B0E908F7 /* RegimeSpeech.swift in Sources */ = {isa = PBXBuildFile; fileRef = 87050D67A30DE1736784A8F7 /* RegimeSpeech.swift */; };
 		D45B553B04ED8E56CAA42B53 /* MarketRegimeApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 65BD502BDD6FB5AD73DA2E39 /* MarketRegimeApp.swift */; };
 		E361E691B325C21AA3A3169C /* SessionCharts.swift in Sources */ = {isa = PBXBuildFile; fileRef = 08F62531D828788527DBDA21 /* SessionCharts.swift */; };
+		F8B9C2A51940BBB303191370 /* LiveVideo.swift in Sources */ = {isa = PBXBuildFile; fileRef = 448351A2F6C92FD93613A288 /* LiveVideo.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -42,7 +45,9 @@
 
 /* Begin PBXFileReference section */
 		08F62531D828788527DBDA21 /* SessionCharts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SessionCharts.swift; sourceTree = "<group>"; };
+		17B232A6870343CF2A373A13 /* MarketAlertCue.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MarketAlertCue.swift; sourceTree = "<group>"; };
 		3F26A7804D97608240CE5766 /* MarketRegimeTV.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = MarketRegimeTV.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		448351A2F6C92FD93613A288 /* LiveVideo.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveVideo.swift; sourceTree = "<group>"; };
 		49E46FF71240B86BEC1CF7FF /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		4EF19036499BBF505F984930 /* Sectors.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sectors.swift; sourceTree = "<group>"; };
 		4F339E54F2B950B36EC57EFA /* MarketRegimeTVTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = MarketRegimeTVTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -60,6 +65,17 @@
 		D89910A1BBC89F93F0752CC2 /* MarketFeed.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MarketFeed.swift; sourceTree = "<group>"; };
 		FD828BC8629557071BDCBFF5 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 /* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		D9D7F25F679FB1D959CF777D /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				0DCB1B474797B5F076FC05E6 /* KSPlayer in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
 		0423BD5B0A9A78A0B04F5AD6 /* UITests */ = {
@@ -104,6 +120,8 @@
 				FD828BC8629557071BDCBFF5 /* Assets.xcassets */,
 				BA04B7A533B00F8345378CE7 /* Demo.swift */,
 				49E46FF71240B86BEC1CF7FF /* Info.plist */,
+				448351A2F6C92FD93613A288 /* LiveVideo.swift */,
+				17B232A6870343CF2A373A13 /* MarketAlertCue.swift */,
 				C7BEADCEB8B803414E463947 /* MarketData.swift */,
 				D89910A1BBC89F93F0752CC2 /* MarketFeed.swift */,
 				65BD502BDD6FB5AD73DA2E39 /* MarketRegimeApp.swift */,
@@ -145,6 +163,7 @@
 			buildPhases = (
 				66B6650B387D417B79B7EEDB /* Sources */,
 				6BDF0205DE62BE06C39EAD1C /* Resources */,
+				D9D7F25F679FB1D959CF777D /* Frameworks */,
 			);
 			buildRules = (
 			);
@@ -152,6 +171,7 @@
 			);
 			name = MarketRegimeTV;
 			packageProductDependencies = (
+				18EEC629E63AF46825F32558 /* KSPlayer */,
 			);
 			productName = MarketRegimeTV;
 			productReference = 3F26A7804D97608240CE5766 /* MarketRegimeTV.app */;
@@ -208,6 +228,9 @@
 			);
 			mainGroup = A659378050817901C705BD6C;
 			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				18856EB3FA720A32351258AA /* XCRemoteSwiftPackageReference "KSPlayer" */,
+			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 9D7D343136E39928576FEFB2 /* Products */;
 			projectDirPath = "";
@@ -253,6 +276,8 @@
 			buildActionMask = 2147483647;
 			files = (
 				658A420AE64C6D2225BE6621 /* Demo.swift in Sources */,
+				F8B9C2A51940BBB303191370 /* LiveVideo.swift in Sources */,
+				4A4A7C401113CBC8C735D1B3 /* MarketAlertCue.swift in Sources */,
 				ACD587A68F57EB626FE4AE25 /* MarketData.swift in Sources */,
 				672C6657509041C30411FB7A /* MarketFeed.swift in Sources */,
 				D45B553B04ED8E56CAA42B53 /* MarketRegimeApp.swift in Sources */,
@@ -551,6 +576,25 @@
 			defaultConfigurationName = Debug;
 		};
 /* End XCConfigurationList section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		18856EB3FA720A32351258AA /* XCRemoteSwiftPackageReference "KSPlayer" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/kingslay/KSPlayer.git";
+			requirement = {
+				kind = exactVersion;
+				version = 2.3.4;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		18EEC629E63AF46825F32558 /* KSPlayer */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 18856EB3FA720A32351258AA /* XCRemoteSwiftPackageReference "KSPlayer" */;
+			productName = KSPlayer;
+		};
+/* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = B39FDCC2BE8249117CCB5009 /* Project object */;
 }

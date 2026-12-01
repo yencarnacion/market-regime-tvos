@@ -22,17 +22,89 @@ final class MarketFeed: ObservableObject {
     @Published private(set) var revision = 0
     @Published private(set) var state: ConnectionState
     @Published private(set) var snapshot: MarketSnapshot?
-    private(set) var history = VIXHistory()
+    private(set) var vixChart: VIXSessionChart?
+    private var vixCoverageStart: Date?
+    private var lastVIXTick: Date?
+    private var lastSavedChart: VIXSessionChart?
+    private var lastCacheMinute: Int?
+    private static let chartCache = URL.cachesDirectory.appending(path: "market-regime-vix.json")
+    private var closingPrices: ClosingPrices?
     private let defaults: UserDefaults
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
+        if let data = defaults.data(forKey: "benchmarkClosingPrices") {
+            closingPrices = try? JSONDecoder().decode(ClosingPrices.self, from: data)
+        }
         let saved = defaults.string(forKey: Self.preference) ?? ""
         address = saved
         state = saved.isEmpty ? .demo : .connecting
         if address.isEmpty {
             snapshot = Demo.snapshot
-            history = Demo.history
+            vixChart = Demo.snapshot.vixChart
+        } else {
+            restoreVIXCache()
+        }
+    }
+
+    private func updateClosingPrices(_ frame: inout MarketSnapshot) {
+        guard frame.showsRegularClose, let end = frame.session?.last_close else { return }
+        var cache = ClosingPrices(address: address, end: end, prices: [:])
+        if let saved = closingPrices, saved.address == address, saved.end == end { cache = saved }
+        for quote in frame.equities.prefix(4) {
+            if let price = frame.reportedClose(for: quote, at: end) {
+                // Algebraically equivalent phase returns can differ below a microdollar.
+                cache.prices[quote.symbol] = (price * 1_000_000).rounded() / 1_000_000
+            }
+        }
+        frame.cachedCloses = cache
+        if cache != closingPrices, !cache.prices.isEmpty, let data = try? JSONEncoder().encode(cache) {
+            defaults.set(data, forKey: "benchmarkClosingPrices")
+            closingPrices = cache
+        }
+    }
+
+    private func restoreVIXCache() {
+        vixChart = nil
+        if let data = try? Data(contentsOf: Self.chartCache),
+           let cache = try? JSONDecoder().decode(VIXChartCache.self, from: data), cache.address == address {
+            vixChart = cache.chart
+            lastSavedChart = cache.chart
+        }
+    }
+
+    private func updateVIX(_ frame: MarketSnapshot) {
+        let q = frame.vix
+        if var chart = frame.vixChart {
+            chart.current.fillGaps(from: vixChart?.current)
+            let prior = vixChart?.current.start == chart.prior?.start ? vixChart?.current : vixChart?.prior
+            chart.prior?.fillGaps(from: prior)
+            vixChart = chart
+        } else {
+            // Use the live calendar at the bell, even before the first equity bar is ready.
+            let regular = frame.session?.phase == "regular" ? frame.session : nil
+            if let start = regular?.start ?? frame.benchmarkChart?.start,
+               let end = regular?.end ?? frame.benchmarkChart?.end,
+               vixChart?.current.start != start {
+                let priorStart = frame.benchmarkChart.flatMap { $0.start == start ? $0.prior?.start : $0.start }
+                let prior = vixChart?.current.start == priorStart ? vixChart?.current : nil
+                vixChart = VIXSessionChart(current: RegularSessionPrices(start: start, end: end), prior: prior)
+            }
+            if let at = q?.asOf, let value = q?.value, q?.state == "current", value > 0,
+               lastVIXTick.map({at > $0}) ?? true {
+                vixChart?.current.record(value, at: at, coveredFrom: vixCoverageStart)
+            }
+        }
+        lastVIXTick = q?.asOf
+        let minute = Int(frame.generatedAt.timeIntervalSince1970 / 60)
+        guard minute != lastCacheMinute else { return }
+        lastCacheMinute = minute
+        if let vixChart, vixChart != lastSavedChart,
+           let data = try? JSONEncoder().encode(VIXChartCache(address: address, chart: vixChart)) {
+            do {
+                try data.write(to: Self.chartCache, options: .atomic)
+                lastSavedChart = vixChart
+            } catch { /* The chart remains available in memory when tvOS evicts caches. */ }
         }
     }
 
@@ -42,7 +114,7 @@ final class MarketFeed: ObservableObject {
 
     func connect(_ input: String) throws {
         let url = try ServerEndpoint(input).http.absoluteString
-        if address != url { snapshot = nil; history = VIXHistory() }
+        if address != url { snapshot = nil; vixChart = nil; lastSavedChart = nil; lastCacheMinute = nil }
         defaults.set(url, forKey: Self.preference)
         defaults.set(url, forKey: "lastMarketServerURL")
         address = url
@@ -54,7 +126,7 @@ final class MarketFeed: ObservableObject {
         defaults.removeObject(forKey: Self.preference)
         address = ""
         state = .demo
-        history = Demo.history
+        vixChart = Demo.snapshot.vixChart
         snapshot = Demo.snapshot
         revision += 1
     }
@@ -74,6 +146,8 @@ final class MarketFeed: ObservableObject {
         var delay = 1
         state = .connecting
         while !Task.isCancelled && run == revision {
+            vixCoverageStart = nil
+            lastVIXTick = nil
             let socket = session.webSocketTask(with: endpoint.socket)
             socket.maximumMessageSize = 4 * 1024 * 1024
             socket.resume()
@@ -97,8 +171,12 @@ final class MarketFeed: ObservableObject {
                         case .data(let d): data = d
                         @unknown default: throw FeedError.invalidFrame
                         }
-                        let fresh = try MarketSnapshot.decode(data)
-                        history.append(fresh.vix)
+                        var fresh = try MarketSnapshot.decode(data)
+                        updateClosingPrices(&fresh)
+                        if ["ok","partial"].contains(fresh.sources["databento"]?.status ?? "") {
+                            if vixCoverageStart == nil { vixCoverageStart = fresh.generatedAt }
+                        } else { vixCoverageStart = nil }
+                        updateVIX(fresh)
                         snapshot = fresh
                         if state != .receiving { state = .receiving }
                         delay = 1

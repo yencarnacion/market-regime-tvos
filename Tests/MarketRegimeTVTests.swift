@@ -19,7 +19,7 @@ final class MarketRegimeTVTests: XCTestCase {
         let invalid = String(decoding: data, as: UTF8.self).replacingOccurrences(of: "\"schema_version\":1", with: "\"schema_version\":2")
         XCTAssertThrowsError(try MarketSnapshot.decode(Data(invalid.utf8)))
     }
-    func testSessionReturnsKeepTimeAndMissingBars() throws {
+    func testSessionPricesKeepTimeAndMissingBars() throws {
         let data = Data(#"""
         {"schema_version":1,"generated_at":"2026-11-30T19:00:00Z","equity_feed":"sip","index_dataset":"DBIX.CORE","sources":{},
          "equities":[{"symbol":"SPY","value":101,"as_of":"2026-11-30T19:00:00Z","state":"current","previous_close":100}],
@@ -31,11 +31,110 @@ final class MarketRegimeTVTests: XCTestCase {
         let s = try MarketSnapshot.decode(data)
         let chart = try XCTUnwrap(s.benchmarkChart)
         let spy = try XCTUnwrap(s.equities.first)
-        XCTAssertEqual(chart.returns(for:spy), [-1,nil,1])
-        XCTAssertEqual(chart.returns(for:spy,priorSession:true), [-2,0])
+        let history = try XCTUnwrap(s.benchmarkHistory(spy))
+        XCTAssertEqual(history.session.closes, [99,nil,101])
+        XCTAssertEqual(history.prior?.closes, [98,100])
+        XCTAssertEqual(history.reference, 100)
         let earlier = Quote(symbol:"SPY",value:100,asOf:chart.prior?.end,state:"stale",previousClose:98)
-        XCTAssertTrue(chart.returns(for:earlier).isEmpty)
+        XCTAssertNil(chart.baseline(earlier))
+        XCTAssertEqual(s.benchmarkHistory(earlier)?.session.closes, [99,nil,101])
         XCTAssertEqual(s.sectors?.first?.vsSPY, 0.7)
+    }
+
+    func testClosePersistsThroughPremarketAndWeekendWithLaterQuoteSeparate() throws {
+        let open = try Date("2026-11-27T14:30:00Z", strategy: .iso8601)
+        let earlyClose = open.addingTimeInterval(210 * 60)
+        var bars = [Double?](repeating: 104, count: 210)
+        bars[209] = 105
+        let day = RegularSessionPrices(start: open, end: earlyClose, open: 103, closes: bars)
+        var data = Demo.snapshot
+        data.benchmarkChart = SessionChart(start: open, end: earlyClose, through: earlyClose,
+                                           closes: ["SPY": bars], previous_closes: ["SPY": 100])
+        let vix = VIXSessionChart(current: day)
+        for (phase, timestamp) in [("afterhours", "2026-11-27T18:00:00Z"),
+                                   ("closed", "2026-11-28T15:00:00Z"),
+                                   ("overnight", "2026-11-30T02:00:00Z"),
+                                   ("premarket", "2026-11-30T14:29:59Z")] {
+            let now = try Date(timestamp, strategy: .iso8601)
+            data = MarketSnapshot(version: 1, generatedAt: now, equityFeed: "sip", indexDataset: "",
+                                  equities: [], indices: [], breadth: data.breadth, sources: [:],
+                                  benchmarkChart: data.benchmarkChart, session: TradingSession(phase: phase, venue: phase, feed: "sip", last_close: earlyClose))
+            data.lastSession = SessionReview(date: "2026-11-27", close: earlyClose, spy_pct: nil, qqq_pct: nil,
+                                             prices: ["SPY": 105.25], regime: nil, breadth: nil)
+            let q = Quote(symbol: "SPY", value: 108, asOf: now, state: "current", changePct: 8, previousClose: 105)
+            let history = try XCTUnwrap(data.benchmarkHistory(q))
+            XCTAssertEqual(history.session.closingValue, 105)
+            XCTAssertEqual(history.timeRange(completed: true), "9:30 AM – 1:00 PM ET")
+            let reading = BenchmarkReading(q, history: history, snapshot: data, held: false)
+            XCTAssertEqual(reading.price, 105.25)
+            XCTAssertEqual(reading.percent, 5.25)
+            let plotted = history.plotValues(history.session, close: history.reportedClose)
+            XCTAssertEqual(plotted.count, 211)
+            XCTAssertEqual(plotted[209], 105)
+            XCTAssertEqual(plotted[210], 105.25)
+            XCTAssertEqual(reading.note?.hasPrefix("Latest 108.00"), now == earlyClose ? nil : true)
+            XCTAssertEqual(data.volatilityHistory(vix)?.session.closingValue, 105)
+        }
+        bars[209] = nil
+        let missing = RegularSessionPrices(start: open, end: earlyClose, closes: bars)
+        XCTAssertNil(missing.closingValue)
+        XCTAssertNil(RegularSessionPrices(start: open, end: earlyClose, closes: [104]).closingValue)
+        let wrongDay = VIXSessionChart(current: RegularSessionPrices(start: open.addingTimeInterval(86400), end: earlyClose.addingTimeInterval(86400)), prior: missing)
+        XCTAssertEqual(data.volatilityHistory(wrongDay)?.session.start, open)
+        XCTAssertNil(data.volatilityHistory(wrongDay)?.session.closingValue)
+    }
+
+    func testOpeningBellAndFourPMSelectTheCorrectPrice() throws {
+        let open = try Date("2026-12-01T14:30:00Z", strategy: .iso8601)
+        let close = try Date("2026-12-01T21:00:00Z", strategy: .iso8601)
+        var bars = [Double?](repeating: 110, count: 390)
+        bars[389] = 111
+        let chart = SessionChart(start: open, end: close, through: close, closes: ["SPY": bars], previous_closes: ["SPY": 100])
+        for (phase, now) in [("regular", open), ("afterhours", close.addingTimeInterval(60))] {
+            let s = MarketSnapshot(version: 1, generatedAt: now, equityFeed: "sip", indexDataset: "", equities: [], indices: [],
+                                   breadth: Demo.snapshot.breadth, sources: [:], benchmarkChart: chart,
+                                   session: TradingSession(phase: phase, venue: phase, feed: "sip", start: phase == "regular" ? open : close,
+                                                           last_close: phase == "regular" ? close.addingTimeInterval(-86400) : close))
+            let quote = Quote(symbol: "SPY", value: 114, asOf: now, state: "current", phaseChangePct: (114.0 / 112.0 - 1) * 100)
+            let h = s.benchmarkHistory(quote)
+            let r = BenchmarkReading(quote, history: h, snapshot: s, held: false)
+            XCTAssertEqual(try XCTUnwrap(r.price), phase == "regular" ? 114 : 112, accuracy: 0.000001)
+            XCTAssertEqual(try XCTUnwrap(r.percent), phase == "regular" ? 14 : 12, accuracy: 0.000001)
+            XCTAssertEqual(r.note?.hasPrefix("Latest 114.00"), phase == "regular" ? nil : true)
+        }
+    }
+
+    func testOlderServerPremarketCloseAndExplicitFinalMinuteFallback() throws {
+        let now = try Date("2026-12-01T13:00:00Z", strategy: .iso8601)
+        let close = try Date("2026-11-30T21:00:00Z", strategy: .iso8601)
+        let open = close.addingTimeInterval(-390 * 60)
+        let chart = SessionChart(start: open, end: close, through: close, closes: ["IWM": Array(repeating: 98, count: 390)],
+                                 previous_closes: ["IWM": 97])
+        var s = MarketSnapshot(version: 1, generatedAt: now, equityFeed: "sip", indexDataset: "", equities: [], indices: [],
+                               breadth: Demo.snapshot.breadth, sources: [:], benchmarkChart: chart,
+                               session: TradingSession(phase: "premarket", venue: "premarket", feed: "sip",
+                                                       start: now.addingTimeInterval(-4*3600), last_close: close))
+        let q = Quote(symbol: "IWM", value: 102, asOf: now, state: "current", previousClose: 99)
+        XCTAssertEqual(s.benchmarkHistory(q)?.reportedClose, 99)
+        s.session?.phase = "closed"
+        let fallback = BenchmarkReading(q, history: s.benchmarkHistory(q), snapshot: s, held: false)
+        XCTAssertEqual(fallback.price, 98)
+        XCTAssertTrue(fallback.note?.hasPrefix("Final minute") == true)
+        s.cachedCloses = ClosingPrices(address: "test", end: close, prices: ["IWM": 99])
+        XCTAssertEqual(s.benchmarkHistory(q)?.reportedClose, 99)
+    }
+
+    func testEachPlotUsesItsObservedPricesEvenWithAnOffScaleReference() throws {
+        let start = Date()
+        let quiet = RegularSessionPrices(start: start, end: start.addingTimeInterval(180), closes: [735.10, nil, 735.24])
+        let history = RegularHistory(session: quiet, prior: nil, reference: 700)
+        let scale = try XCTUnwrap(PriceScale(history))
+        XCTAssertEqual(scale.low, 735.10, accuracy: 0.0001)
+        XCTAssertEqual(scale.high, 735.24, accuracy: 0.0001)
+        let flat = RegularSessionPrices(start: start, end: quiet.end, closes: [19,19])
+        let flatScale = try XCTUnwrap(PriceScale(RegularHistory(session: flat, prior: nil, reference: nil)))
+        XCTAssertLessThan(flatScale.low, 19)
+        XCTAssertGreaterThan(flatScale.high, 19)
     }
 
     @MainActor func testSectorRankingPutsMissingAndStaleBelowCurrent() {
@@ -53,15 +152,44 @@ final class MarketRegimeTVTests: XCTestCase {
             XCTAssertThrowsError(try ServerEndpoint(bad))
         }
     }
-    func testChartKeepsOnePointPerTimestampAndExpiresOldSession() {
-        var h = VIXHistory()
+    func testVIXRegularSessionPreservesMissingMinutesAndTrueOpen() {
         let start = Date()
-        for (offset, value) in [(0,19.0),(0,20.0),(-1,29.0),(15,20.1)] {
-            h.append(Quote(symbol:"VIX",value:value,asOf:start.addingTimeInterval(Double(offset)),state:"current"))
+        var day = RegularSessionPrices(start: start, end: start.addingTimeInterval(210 * 60))
+        day.record(20, at: start.addingTimeInterval(61), coveredFrom: start)
+        day.record(20.5, at: start.addingTimeInterval(75), coveredFrom: start)
+        day.record(19, at: start.addingTimeInterval(180), coveredFrom: start)
+        day.record(99, at: day.end, coveredFrom: start)
+        XCTAssertEqual(day.open, 20)
+        XCTAssertEqual(day.closes, [nil,20.5,nil,19])
+        var late = RegularSessionPrices(start: start, end: day.end)
+        late.record(21, at: start.addingTimeInterval(80), coveredFrom: start.addingTimeInterval(65))
+        XCTAssertNil(late.open)
+    }
+
+    func testVIXAlertsRequireConfirmedFreshMovesInBothDirections() {
+        let start = Date()
+        var detector = VIXSpikeDetector()
+        func send(_ offset: Int, _ value: Double, state: String = "current", lag: Double = 0) -> String? {
+            let at = start.addingTimeInterval(Double(offset))
+            return detector.observe(Quote(symbol: "VIX", value: value, asOf: at, state: state), now: at.addingTimeInterval(lag))
         }
-        XCTAssertEqual(h.points.map(\.value),[20,20.1])
-        h.append(Quote(symbol:"VIX",value:21,asOf:start.addingTimeInterval(1200),state:"current"))
-        XCTAssertEqual(h.points.map(\.value),[21])
+        for (t,v) in [(0,20.0),(15,20.0),(30,25.0),(45,20.0),(60,20.0),(75,20.95),(90,20.95),(105,21.0)] {
+            XCTAssertNil(send(t,v))
+        }
+        XCTAssertNil(send(105,21.2))
+        XCTAssertTrue(send(120,21.2)?.contains("jumped") == true)
+        XCTAssertNil(send(135,19.8))
+        XCTAssertTrue(send(150,19.8)?.contains("fell") == true)
+        XCTAssertNil(send(165,22))
+        XCTAssertNil(send(180,22)) // same-direction cooldown
+        XCTAssertNil(send(195,30,state:"stale"))
+        XCTAssertNil(send(210,12,lag:90))
+        XCTAssertNil(send(900,25))
+        XCTAssertNil(send(915,25))
+        XCTAssertNil(send(930,26)) // one point alone is under five percent
+        XCTAssertNil(send(945,26))
+        XCTAssertNil(send(1200,32))
+        XCTAssertNil(send(1215,32))
     }
     @MainActor func testDemoNeverReplacesFailedConnection() throws {
         let name = "MarketRegimeTVTests-\(UUID())"
@@ -159,10 +287,17 @@ extension RegimeClockAndVoiceTests {
         defer{session.invalidateAndCancel()}
         let speech=RegimeSpeech(session:session)
         speech.speak("Voice test.")
+        XCTAssertNil(speech.playingAlert)
         var played=false
         for _ in 0..<120{
-            if speech.status=="Speaking"{played=true}
-            if played && speech.status=="Ready"{return}
+            if speech.status=="Speaking"{
+                XCTAssertEqual(speech.playingAlert?.message, "Voice test.")
+                played=true
+            }
+            if played && speech.status=="Ready"{
+                XCTAssertNil(speech.playingAlert)
+                return
+            }
             try await Task.sleep(for:.milliseconds(30))
         }
         XCTFail("Playback state: "+speech.status)

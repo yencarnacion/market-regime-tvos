@@ -11,7 +11,7 @@
 <key>CFBundleShortVersionString</key><string>$(MARKETING_VERSION)</string>
 <key>CFBundleVersion</key><string>$(CURRENT_PROJECT_VERSION)</string>
 <key>UILaunchScreen</key><dict/>
-<key>NSLocalNetworkUsageDescription</key><string>Market Regime connects to your Ubuntu server to display its market data on this Apple TV.</string>
+<key>NSLocalNetworkUsageDescription</key><string>Market Regime connects to your market server, live video encoder and voice service on the local network.</string>
 <key>NSAppTransportSecurity</key><dict>
 <key>NSAllowsLocalNetworking</key><true/>
 <key>NSExceptionDomains</key><dict>

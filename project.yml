@@ -2,6 +2,10 @@ name: MarketRegimeTV
 options:
   deploymentTarget:
     tvOS: "17.0"
+packages:
+  KSPlayer:
+    url: https://github.com/kingslay/KSPlayer.git
+    exactVersion: 2.3.4
 settings:
   base:
     SWIFT_VERSION: "5.0"
@@ -13,6 +17,8 @@ targets:
     type: application
     platform: tvOS
     sources: [MarketRegimeTV]
+    dependencies:
+      - package: KSPlayer
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.yencarnacion.marketregimetv

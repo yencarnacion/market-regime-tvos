@@ -2,21 +2,6 @@ import Foundation
 
 enum Demo {
     static let snapshotTime = Date(timeIntervalSince1970: 1_796_065_500) // Fixed sample session.
-    static let prices = [20.04, 19.98, 20.01, 19.89, 19.94, 19.80, 19.87, 19.81,
-                         19.74, 19.79, 19.71, 19.76, 19.60, 19.64, 19.48, 19.42]
-    static let history: VIXHistory = {
-        var history = VIXHistory()
-        for i in 0..<61 {
-            let k = i / 4
-            let fraction = Double(i % 4) / 4
-            let jitter = [0.0, 0.031, -0.021, 0.013][i % 4]
-            let value = prices[k] + (prices[min(k+1,15)] - prices[k]) * fraction + jitter
-            let time = snapshotTime.addingTimeInterval(Double(i-60) * 15)
-            history.append(Quote(symbol: "VIX", value: value, asOf: time, state: "current"))
-        }
-        return history
-    }()
-
     static let snapshot: MarketSnapshot = {
         var equities = [("SPY", 648.32, 0.84), ("QQQ", 589.46, 1.16),
                         ("IWM", 231.08, -0.27), ("DIA", 458.71, 0.41)].map {
@@ -68,6 +53,12 @@ enum Demo {
         snap.regime=RegimeReading(outcomes:SampleOutcomes(breakouts:SetupCount(hits:2,trials:3),reversions:SetupCount(hits:0,trials:1)),bias:"bullish",breakouts:"favorable",reversion:"unfavorable",quality:"supported",phase:"regular",as_of:snapshotTime,
                                  reasons:["SPY and QQQ are advancing above phase VWAP.","Seven of eleven sectors are up. Stock breadth confirms the move."],
                                  tape:TapeReading(vwap:646.18,price:648.32,phase_low:641.02,minutes:30))
+        if let chart = snap.benchmarkChart, let prior = chart.prior {
+            let current = (0..<275).map { i -> Double? in 19.42 + sin(Double(i) / 46) * 0.35 }
+            let past = (0..<210).map { i -> Double? in 19.8 + cos(Double(i) / 40) * 0.3 }
+            snap.vixChart = VIXSessionChart(current: RegularSessionPrices(start: chart.start, end: chart.end, open: 19.42, closes: current),
+                                            prior: RegularSessionPrices(start: prior.start, end: prior.end, open: 20.1, closes: past))
+        }
         snap.phaseChart=PhasePrices(start:chartOpen,through:snapshotTime,closes:closes["SPY"] ?? [])
         snap.macro=[("UUP",28.12,-0.2),("GLD",320.24,0.38),("USO",68.36,0.45),("TNX",42.83,0)].map {Quote(symbol:$0.0,value:$0.1,asOf:snapshotTime,state:"current",changePct:$0.2)}
         return snap

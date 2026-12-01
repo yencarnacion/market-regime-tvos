@@ -21,7 +21,7 @@ struct RegimeReading: Decodable {
     let reasons:[String]
     let tape:TapeReading?
 }
-struct SessionReview: Decodable { let date:String; let close:Date; let spy_pct, qqq_pct:Double?; let regime:RegimeReading?; let breadth:Breadth? }
+struct SessionReview: Decodable { let date:String; let close:Date; let spy_pct, qqq_pct:Double?; var prices:[String:Double]? = nil; let regime:RegimeReading?; let breadth:Breadth? }
 struct SpokenEvent: Decodable {
     let id: String
     let at: Date
@@ -46,6 +46,7 @@ struct SpokenEvent: Decodable {
 
 struct RegimeBoard: View {
     @ObservedObject var feed:MarketFeed
+    var alongsideVideo = false
     private var data:MarketSnapshot? { feed.snapshot }
     var body: some View {
         let s = data?.session
@@ -113,10 +114,22 @@ struct RegimeBoard: View {
                 ForEach(["UUP","GLD","USO","TNX","VIX"],id:\.self) { symbol in
                     let q = symbol=="VIX" ? data?.vix : data?.macro?.first{$0.symbol==symbol}
                     VStack(alignment:.leading,spacing:4) {
-                        Text(["UUP":"Dollar · UUP","GLD":"Gold · GLD","USO":"Oil · USO","TNX":"10Y yield · TNX","VIX":"Spot VIX"][symbol]!).font(.system(size:25,weight:.medium))
-                        Text(symbol=="TNX" ? (q?.value.map{Format.number($0/10,3)+"%"} ?? "—") : symbol=="VIX" ? Format.number(q?.value) : Format.pct(q?.changePct)).font(valueFont(35))
-                        Text(q?.asOf.map { (q?.state=="current" && !feed.state.holdsOldValues ? "" : "Last · ") + Format.when($0) } ?? "Unavailable").font(valueFont(18)).foregroundStyle(q?.state=="current" && !feed.state.holdsOldValues ? Ink.muted : Ink.amber)
+                        HStack {
+                            Text(["UUP":"Dollar · UUP","GLD":"Gold · GLD","USO":"Oil · USO","TNX":"10Y yield · TNX","VIX":"Spot VIX"][symbol]!).font(.system(size: alongsideVideo ? 23 : 25,weight:.medium)).lineLimit(1).minimumScaleFactor(0.8)
+                            if symbol == "VIX", let open = feed.vixChart?.current.open {
+                                Spacer()
+                                Text("Open " + Format.number(open)).font(valueFont(20)).fixedSize().foregroundStyle(Ink.muted)
+                            }
+                        }
+                        HStack(spacing: 10) {
+                            Text(symbol=="TNX" ? (q?.value.map{Format.number($0/10,3)+"%"} ?? "—") : symbol=="VIX" ? Format.number(q?.value) : Format.pct(q?.changePct)).font(valueFont(35)).fixedSize()
+                            if symbol == "VIX" {
+                                SessionLine(history: data?.volatilityHistory(feed.vixChart), compact: true).frame(height: 42)
+                            }
+                        }
+                        Text(q?.asOf.map { (q?.state=="current" && !feed.state.holdsOldValues ? "" : "Last · ") + Format.when($0) } ?? "Unavailable").font(valueFont(18)).lineLimit(1).minimumScaleFactor(0.78).foregroundStyle(q?.state=="current" && !feed.state.holdsOldValues ? Ink.muted : Ink.amber)
                     }.frame(maxWidth:.infinity,alignment:.leading).modifier(Surface(inset:16))
+                        .frame(width: alongsideVideo && symbol == "VIX" ? 292 : nil)
                 }
             }
             Text(r?.outcomes.map { "SPY targets reached within 15 min this phase   ·   Breakouts " + String($0.breakouts.hits) + "/" + String($0.breakouts.trials) + "   ·   Low-to-VWAP " + String($0.reversions.hits) + "/" + String($0.reversions.trials) + "   ·   Descriptive sample" } ?? "Setup conditions are qualitative estimates for SPY and QQQ. ETF moves use the preceding regular close.").font(.system(size:22)).foregroundStyle(Ink.muted)

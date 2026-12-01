@@ -13,13 +13,22 @@ struct AlertGate {
     }
 }
 
+enum DashboardAudioSession {
+    static func activate() throws {
+        let audio = AVAudioSession.sharedInstance()
+        // Keep the stream's HDMI route active when a spoken alert starts.
+        if audio.category != .playback || audio.mode != .moviePlayback {
+            try audio.setCategory(.playback, mode: .moviePlayback)
+        }
+        try audio.setActive(true)
+    }
+}
+
 private actor PlaybackSession {
     private var owner:UUID?
     private var playing:AVAudioPlayer?
     func play(_ data:Data,id:UUID,delegate:AVAudioPlayerDelegate) throws -> AVAudioPlayer {
-        let audio=AVAudioSession.sharedInstance()
-        try audio.setCategory(.playback,mode:.spokenAudio)
-        try audio.setActive(true)
+        try DashboardAudioSession.activate()
         owner=id
         let player=try AVAudioPlayer(data:data)
         player.delegate=delegate
@@ -30,7 +39,7 @@ private actor PlaybackSession {
     func deactivate(_ id:UUID) {
         guard owner==id else{return}
         playing?.stop();playing=nil
-        try? AVAudioSession.sharedInstance().setActive(false,options:.notifyOthersOnDeactivation)
+        // The RTSP player can still be using the shared audio session.
         owner=nil
     }
 }
@@ -43,24 +52,48 @@ final class RegimeSpeech: NSObject, ObservableObject, AVAudioPlayerDelegate {
         ["af_", "am_", "bf_", "bm_"].contains { name.hasPrefix($0) }
     }
     @Published private(set) var status="Ready"
+    @Published private(set) var playingAlert: PlayingAlert?
     private var gate=AlertGate()
+    private var spike = VIXSpikeDetector()
+    private var sourceAddress: String?
+    private var pending: [(text: String, at: Date)] = []
     private let playback=PlaybackSession()
     private let session:URLSession
     init(session:URLSession = .shared) {self.session=session; super.init()}
     private var player:AVAudioPlayer?
     private var request:Task<Void,Never>?
     private var token=UUID()
-    func observe(_ event:SpokenEvent?,active:Bool,address:String) async {
-        let accepted=gate.accept(event,active:active,address:address,now:Date())
-        if !active {stop();return}
-        if accepted, let message = event?.englishText { speak(message) }
+    func observe(_ event: SpokenEvent?, vix: Quote? = nil, active: Bool, address: String) async {
+        let now = Date()
+        let accepted = gate.accept(event, active: active, address: address, now: now)
+        if sourceAddress != address || !active {
+            spike = VIXSpikeDetector()
+            stop()
+            sourceAddress = active ? address : nil
+        }
+        guard active else { return }
+        let messages = [spike.observe(vix, now: now), accepted ? event?.englishText : nil].compactMap { $0 }
+        guard !messages.isEmpty else { return }
+        let message = messages.joined(separator: " ")
+        if request == nil { speak(message) }
+        else { pending.append((message, now)) }
+    }
+    private func finish(_ result: String) {
+        let waiting = pending.filter { Date().timeIntervalSince($0.at) < 75 }
+        stop()
+        status = result
+        if !waiting.isEmpty { speak(waiting.map(\.text).joined(separator: " ")) }
     }
     func stop() {
+        pending.removeAll()
+        status = "Ready"
         let previous=token
         token=UUID()
         request?.cancel()
+        request=nil
         Task { await playback.deactivate(previous) }
         player=nil
+        playingAlert=nil
     }
     func speak(_ message:String) {
         stop()
@@ -82,15 +115,16 @@ final class RegimeSpeech: NSObject, ObservableObject, AVAudioPlayerDelegate {
                 let audio=try await playback.play(bytes,id:generation,delegate:self)
                 guard token==generation && !Task.isCancelled else {await playback.deactivate(generation);return}
                 player=audio
+                playingAlert = PlayingAlert(id: generation, message: message)
                 status="Speaking"
             } catch {
-                if token==generation && !Task.isCancelled {stop();status="Audio unavailable · check URL and voice"}
+                if token==generation && !Task.isCancelled {finish("Audio unavailable · check URL and voice")}
             }
         }
     }
     nonisolated func audioPlayerDidFinishPlaying(_ player:AVAudioPlayer,successfully flag:Bool) {
         Task { @MainActor in
-            if self.player===player {self.stop();self.status=flag ? "Ready" : "Playback failed"}
+            if self.player===player {self.finish(flag ? "Ready" : "Playback failed")}
         }
     }
 }
@@ -103,8 +137,8 @@ struct VoiceSettings:View {
     @AppStorage("kokoroVoice") private var voice=RegimeSpeech.defaultVoice
     var body:some View {
         VStack(alignment:.leading,spacing:25){
-            Text("Spoken regime changes").font(.system(size:48,weight:.semibold))
-            Toggle("Announce confirmed changes in English",isOn:$enabled)
+            Text("Market voice alerts").font(.system(size:48,weight:.semibold))
+            Toggle("Announce regime changes and rapid VIX moves in English",isOn:$enabled)
             Text("Kokoro speech endpoint").font(.headline)
             TextField("http://host:port/v1/audio/speech",text:$endpoint).keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
             Text("English Kokoro voice").font(.headline)
@@ -115,5 +149,6 @@ struct VoiceSettings:View {
                 Text(speech.status).font(.system(size:25)).foregroundStyle(Ink.muted)
             }
         }.padding(60).frame(maxWidth:1200)
+            .overlay { MarketAlertCue(alert: speech.playingAlert) }
     }
 }

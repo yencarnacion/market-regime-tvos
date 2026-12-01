@@ -27,6 +27,8 @@ struct Dashboard: View {
     @AppStorage("holdDashboard") private var hold = false
     @State private var openedLive = false
     @StateObject private var speech = RegimeSpeech()
+    @StateObject private var video = LiveVideo()
+    @AppStorage("liveVideoMuted") private var videoMuted = true
     @AppStorage("speakRegime") private var speak = true
     private enum Slide { case benchmarks, sectors, regime }
     @State private var slide = Slide.benchmarks
@@ -56,17 +58,14 @@ struct Dashboard: View {
                     }
                 }.frame(height: 73).focusSection()
                 Rectangle().fill(Ink.border).frame(height: 1.5).padding(.top, 18).padding(.bottom, 34)
-                switch screen {
-                case .overview:
-                    if let detailSymbol, let q = feed.snapshot?.equities.first(where: { $0.symbol == detailSymbol }) {
-                        BenchmarkDetail(quote:q,chart:feed.snapshot?.benchmarkChart,held:feed.state.holdsOldValues) { select(.overview); navFocus = .overview }
-                    } else if slide == .regime && feed.snapshot?.session != nil { RegimeBoard(feed:feed) }
-                    else if slide == .sectors && hasSectors { SectorBoard(feed:feed) }
-                    else { Overview(feed:feed) { detailSymbol = $0 } }
-                case .sectors: SectorBoard(feed:feed)
-                case .regime: RegimeBoard(feed:feed)
-                case .markets: MarketsScreen(feed: feed)
-                case .server: ServerScreen(feed: feed) { select(.overview); navFocus = .overview }
+                HStack(alignment: .top, spacing: 22) {
+                    page.frame(maxWidth: .infinity, alignment: .topLeading)
+                    if showsVideo {
+                        VStack(spacing: 16) {
+                            LiveVideoPanel(video: video, muted: $videoMuted)
+                            MarketBreadthCard(feed: feed).frame(height: 368)
+                        }.frame(width: 520)
+                    }
                 }
                 Spacer(minLength: 12)
                 Rectangle().fill(Ink.border).frame(height: 1.5).padding(.bottom, 10)
@@ -74,6 +73,10 @@ struct Dashboard: View {
                     Image(systemName: "waveform.path.ecg").foregroundStyle(Ink.mint)
                     Text(footer).font(.system(size: 24, weight: .medium)).foregroundStyle(Ink.muted)
                     Spacer()
+                    if !showsVideo {
+                        Button { videoMuted.toggle() } label: { VideoMuteLabel(muted: videoMuted) }
+                            .buttonStyle(RemoteStyle()).accessibilityIdentifier("videoMute")
+                    }
                     if screen == .overview && detailSymbol == nil && canCycle {
                         Button(hold ? "Resume rotation" : "Hold view · \(interval)s") { hold.toggle() }
                             .buttonStyle(RemoteStyle(selected:hold))
@@ -83,6 +86,7 @@ struct Dashboard: View {
             }
             .padding(.horizontal, 84).padding(.vertical, 55)
             .frame(width: 1920, height: 1080).foregroundStyle(Ink.paper)
+            .overlay { MarketAlertCue(alert: speech.playingAlert) }
             .scaleEffect(scale).position(x: proxy.size.width/2, y: proxy.size.height/2)
         }.background(Ink.background).ignoresSafeArea().preferredColorScheme(.dark)
             .environment(\.timeZone, TimeZone(identifier:"America/New_York")!)
@@ -95,8 +99,12 @@ struct Dashboard: View {
                     navFocus = .overview
                 } else if state == .demo { openedLive = false }
             }
-            .task(id: VoiceUpdate(live: phase == .active && feed.state == .receiving && speak, event: feed.snapshot?.announcement?.id, address:feed.address)) {
-                await speech.observe(feed.snapshot?.announcement, active:phase == .active && feed.state == .receiving && speak, address:feed.address)
+            .task(id: VoiceUpdate(live: phase == .active && feed.state == .receiving && speak, event: feed.snapshot?.announcement?.id, vixTime: feed.snapshot?.vix?.asOf, vixState: feed.snapshot?.vix?.state, address:feed.address)) {
+                await speech.observe(feed.snapshot?.announcement, vix:feed.snapshot?.vix, active:phase == .active && feed.state == .receiving && speak, address:feed.address)
+            }
+            .onChange(of: videoMuted, initial: true) { _, muted in video.setMuted(muted) }
+            .task(id: phase == .active && (showsVideo || !videoMuted)) {
+                if phase == .active && (showsVideo || !videoMuted) { await video.monitor() }
             }
             .defaultFocus($navFocus, .overview)
             .task(id: Session(active: phase == .active, revision: feed.revision)) {
@@ -119,7 +127,33 @@ struct Dashboard: View {
             .onExitCommand(perform: screen == .overview && detailSymbol == nil && slide == .benchmarks ? nil : { select(.overview); navFocus = .overview })
     }
 
-    private struct VoiceUpdate: Equatable { let live:Bool; let event:String?; let address:String }
+    private var showsVideo: Bool {
+        screen == .overview && detailSymbol == nil
+    }
+
+    @ViewBuilder private var page: some View {
+        switch screen {
+        case .overview:
+            if let detailSymbol, let snapshot = feed.snapshot, let q = snapshot.equities.first(where: { $0.symbol == detailSymbol }) {
+                BenchmarkDetail(quote:q, snapshot:snapshot, held:feed.state.holdsOldValues) {
+                    select(.overview)
+                    navFocus = .overview
+                }
+            } else if slide == .regime && feed.snapshot?.session != nil {
+                RegimeBoard(feed: feed, alongsideVideo: true)
+            } else if slide == .sectors && hasSectors {
+                SectorBoard(feed: feed)
+            } else {
+                Overview(feed: feed) { detailSymbol = $0 }
+            }
+        case .sectors: SectorBoard(feed: feed)
+        case .regime: RegimeBoard(feed: feed)
+        case .markets: MarketsScreen(feed: feed)
+        case .server: ServerScreen(feed: feed) { select(.overview); navFocus = .overview }
+        }
+    }
+
+    private struct VoiceUpdate: Equatable { let live:Bool; let event:String?; let vixTime:Date?; let vixState:String?; let address:String }
     private var headerStatus: String {
         if feed.state == .receiving, let s = feed.snapshot?.session { return s.displayPhase + " · NY" }
         return feed.state.label
