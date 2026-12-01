@@ -31,10 +31,12 @@ enum Format {
     }
     private static let stamp = eastern("MMM d · h:mm a")
     private static let clock = eastern("h:mm a")
-    private static let full = eastern("EEE, MMM d  •  h:mm a")
+    private static let seconds = eastern("h:mm:ss a")
+    private static let day = eastern("EEE, MMM d")
     static func time(_ t: Date) -> String { clock.string(from:t) }
     static func when(_ t: Date) -> String { stamp.string(from:t) + " ET" }
-    static func header(_ t: Date) -> String { full.string(from:t) + " ET" }
+    static func clockTime(_ t: Date) -> String { seconds.string(from: t) }
+    static func clockDate(_ t: Date) -> String { day.string(from: t) }
     static func stale(_ state: String?, _ t: Date?, held: Bool) -> String? {
         guard let t, state != "unavailable" else { return "Unavailable" }
         return held || state != "current" ? "Stale · " + when(t) : nil

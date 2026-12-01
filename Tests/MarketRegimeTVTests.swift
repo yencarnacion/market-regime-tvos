@@ -85,6 +85,17 @@ final class RegimeClockAndVoiceTests:XCTestCase {
         XCTAssertEqual(Format.when(winter),"Dec 6 · 9:00 PM ET")
         XCTAssertEqual(Format.when(summer),"Jul 6 · 10:00 PM ET")
     }
+    func testWallClockShowsNewYorkSecondsAcrossMidnightAndDaylightSaving() throws {
+        let beforeMidnight = try Date("2026-12-02T04:59:59Z", strategy: .iso8601)
+        XCTAssertEqual(Format.clockDate(beforeMidnight), "Tue, Dec 1")
+        XCTAssertEqual(Format.clockTime(beforeMidnight), "11:59:59 PM")
+        let midnight = beforeMidnight.addingTimeInterval(1)
+        XCTAssertEqual(Format.clockDate(midnight), "Wed, Dec 2")
+        XCTAssertEqual(Format.clockTime(midnight), "12:00:00 AM")
+        let springForward = try Date("2026-03-08T07:00:00Z", strategy: .iso8601)
+        XCTAssertEqual(Format.clockTime(springForward.addingTimeInterval(-1)), "1:59:59 AM")
+        XCTAssertEqual(Format.clockTime(springForward), "3:00:00 AM")
+    }
     func testVoiceSkipsBacklogDuplicatesAndDisconnectedChanges(){
         var gate=AlertGate()
         let now=Date()

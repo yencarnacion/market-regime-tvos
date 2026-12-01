@@ -69,7 +69,7 @@ struct Dashboard: View {
                 case .server: ServerScreen(feed: feed) { select(.overview); navFocus = .overview }
                 }
                 Spacer(minLength: 12)
-                Rectangle().fill(Ink.border).frame(height: 1.5).padding(.bottom, 18)
+                Rectangle().fill(Ink.border).frame(height: 1.5).padding(.bottom, 10)
                 HStack(spacing: 15) {
                     Image(systemName: "waveform.path.ecg").foregroundStyle(Ink.mint)
                     Text(footer).font(.system(size: 24, weight: .medium)).foregroundStyle(Ink.muted)
@@ -78,9 +78,7 @@ struct Dashboard: View {
                         Button(hold ? "Resume rotation" : "Hold view · \(interval)s") { hold.toggle() }
                             .buttonStyle(RemoteStyle(selected:hold))
                     }
-                    if let date = feed.snapshot?.generatedAt {
-                        Text(Format.header(date)).font(valueFont(25)).foregroundStyle(Ink.paper)
-                    }
+                    NewYorkClock().padding(.leading, 16)
                 }
             }
             .padding(.horizontal, 84).padding(.vertical, 55)
@@ -155,6 +153,27 @@ struct Dashboard: View {
             let issues = s.sources.filter { !["ok","closed"].contains($0.value.status) }.keys.sorted()
             if !issues.isEmpty { return "Check feeds in Server  ·  " + issues.map(\.capitalized).joined(separator: ", ") }
             return "Alpaca " + s.equityFeed.uppercased() + "  /  Databento " + s.indexDataset
+        }
+    }
+}
+
+private struct NewYorkClock: View {
+    var body: some View {
+        TimelineView(.periodic(from: Date(timeIntervalSince1970: 0), by: 1)) { tick in
+            HStack(spacing: 18) {
+                VStack(alignment: .trailing, spacing: 2) {
+                    Text("NEW YORK").font(.system(size: 22, weight: .semibold)).tracking(1)
+                    Text(Format.clockDate(tick.date)).font(valueFont(23))
+                }
+                .foregroundStyle(Ink.muted)
+
+                Text(Format.clockTime(tick.date))
+                    .font(.system(size: 72, weight: .semibold).monospacedDigit())
+                    .foregroundStyle(Ink.paper)
+            }
+            .fixedSize()
+            .accessibilityElement(children: .combine)
+            .accessibilityAddTraits(.updatesFrequently)
         }
     }
 }
