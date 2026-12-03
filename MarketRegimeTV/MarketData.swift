@@ -51,6 +51,7 @@ struct MarketSnapshot: Decodable {
     var benchmarkChart: SessionChart? = nil
     var sectors: [Quote]? = nil
     var sectorBenchmark: Quote? = nil
+    var nasdaqETF: Quote? = nil
     var session: TradingSession? = nil
     var regime: RegimeReading? = nil
     var lastSession: SessionReview? = nil
@@ -63,7 +64,7 @@ struct MarketSnapshot: Decodable {
     var vix: Quote? { indices.first { $0.symbol == "VIX" } }
 
     enum CodingKeys: String, CodingKey {
-        case vixChart = "vix_chart"
+        case vixChart = "vix_chart", nasdaqETF = "nasdaq_etf"
         case session, regime, macro, announcement, lastSession = "last_session", pressure = "price_pressure", phaseChart = "phase_chart"
         case version = "schema_version", generatedAt = "generated_at", equityFeed = "equity_feed"
         case benchmarkChart = "benchmark_chart", sectors, sectorBenchmark = "sector_benchmark"
@@ -287,6 +288,22 @@ extension MarketSnapshot {
             guard let chart = benchmarkChart else { return false }
             return generatedAt < chart.start || generatedAt >= chart.end
         }
+    }
+
+    var overviewBreadth: Breadth? {
+        if !showsRegularClose {
+            if session?.phase == "regular", let date = session?.trade_date,
+               let observed = breadth.session, observed != date { return nil }
+            return breadth
+        }
+        guard let close = session?.last_close ?? lastSession?.close ?? benchmarkChart?.end,
+              close <= generatedAt else { return nil }
+        let saved = lastSession?.close == close ? lastSession?.breadth : nil
+        return [breadth, saved].compactMap { $0 }.filter {
+            guard let at = $0.asOf, at <= close,
+                  SessionChart.easternCalendar.isDate(at, inSameDayAs: close) else { return false }
+            return $0.comparedToClose > 0 || $0.comparedToVWAP > 0
+        }.max { ($0.asOf ?? .distantPast) < ($1.asOf ?? .distantPast) }
     }
 
     func benchmarkHistory(_ quote: Quote) -> RegularHistory? {

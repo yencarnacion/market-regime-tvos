@@ -26,8 +26,13 @@ struct SectorBoard: View {
                     Text(state).font(.system(size:21)).foregroundStyle(Ink.amber)
                 }
             }
-            Text("S&P 500 sector ETFs  ·  Price change since prior close")
-                .font(.system(size:26)).foregroundStyle(Ink.muted)
+            HStack {
+                Text("S&P 500 sector ETFs  ·  Price change since prior close")
+                Spacer()
+                if let at = rows.compactMap(\.asOf).max() {
+                    Text("Last trade  " + Format.clockTime(at) + " ET").font(valueFont(23))
+                }
+            }.font(.system(size:26)).foregroundStyle(Ink.muted)
             VStack(spacing:0) {
                 HStack(spacing:18) {
                     label("Sector",21).frame(width:345,alignment:.leading)

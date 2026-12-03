@@ -2,6 +2,46 @@ import XCTest
 @testable import MarketRegimeTV
 
 final class MarketRegimeTVTests: XCTestCase {
+    func testRotationUpgradeChangesTheOldDefaultOnceAndKeepsOtherChoices() throws {
+        let suite = "RotationTests-" + UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        XCTAssertEqual(OverviewRotation.defaultSeconds, 15)
+        for (before, after) in [(45, 15), (30, 30), (60, 60), (90, 90)] {
+            defaults.removePersistentDomain(forName: suite)
+            defaults.set(before, forKey: OverviewRotation.key)
+            OverviewRotation.migrate(defaults)
+            XCTAssertEqual(defaults.integer(forKey: OverviewRotation.key), after)
+            defaults.set(45, forKey: OverviewRotation.key)
+            OverviewRotation.migrate(defaults)
+            XCTAssertEqual(defaults.integer(forKey: OverviewRotation.key), 45)
+        }
+    }
+
+    func testOverviewBreadthUsesTheLastRegularSessionAfterRestart() throws {
+        let close = try Date("2026-12-02T21:00:00Z", strategy: .iso8601)
+        let observed = close.addingTimeInterval(-28)
+        let saved = Breadth(asOf: observed, session: "2026-12-02", universeSize: 3000, advancing: 1665,
+                            declining: 1251, unchanged: 61, comparedToClose: 2977, aboveVWAP: 1443,
+                            comparedToVWAP: 2977, aboveVWAPPct: 48.47, state: "")
+        let empty = Breadth(asOf: nil, session: nil, universeSize: 0, advancing: 0, declining: 0,
+                            unchanged: 0, comparedToClose: 0, aboveVWAP: 0, comparedToVWAP: 0,
+                            aboveVWAPPct: nil, state: "unavailable")
+        var s = MarketSnapshot(version: 1, generatedAt: close.addingTimeInterval(3600), equityFeed: "sip",
+                               indexDataset: "", equities: [], indices: [], breadth: empty, sources: [:])
+        s.lastSession = SessionReview(date: "2026-12-02", close: close, spy_pct: nil, qqq_pct: nil, regime: nil, breadth: saved)
+        for phase in ["afterhours", "overnight", "premarket", "closed"] {
+            s.session = TradingSession(phase: phase, venue: phase, feed: "sip", last_close: close)
+            XCTAssertEqual(s.overviewBreadth?.asOf, observed, phase)
+            XCTAssertEqual(s.overviewBreadth?.advancing, 1665, phase)
+        }
+        s.session?.phase = "regular"
+        XCTAssertNil(s.overviewBreadth?.asOf)
+        s.session?.phase = "afterhours"
+        s.session?.last_close = close.addingTimeInterval(-86400)
+        XCTAssertNil(s.overviewBreadth)
+    }
+
     func testGoSnapshotWithNanosecondsAndUnavailableValues() throws {
         let data = Data(#"""
         {"schema_version":1,"generated_at":"2026-11-30T15:30:00.123456789Z","equity_feed":"sip","index_dataset":"DBIX.CORE",

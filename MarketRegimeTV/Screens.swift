@@ -8,6 +8,7 @@ struct MarketsScreen: View {
 
     var body: some View {
         let list = (showIndices ? feed.snapshot?.indices : feed.snapshot?.equities) ?? []
+        let nasdaq = feed.snapshot?.nasdaqETF ?? feed.snapshot?.equities.first { $0.symbol == "ONEQ" }
         let pages = max(1, (list.count + pageSize - 1) / pageSize)
         let current = min(page, pages - 1)
         return VStack(alignment: .leading, spacing: 22) {
@@ -17,6 +18,16 @@ struct MarketsScreen: View {
                 Button("Indices") { showIndices = true; page = 0 }.buttonStyle(RemoteStyle(selected: showIndices))
                 Button("Equities") { showIndices = false; page = 0 }.buttonStyle(RemoteStyle(selected: !showIndices))
             }
+            HStack(spacing: 20) {
+                Text("Nasdaq Composite ETF").font(.system(size: 34, weight: .semibold))
+                Text("ONEQ").font(valueFont(25)).foregroundStyle(Ink.muted)
+                Text(Format.number(nasdaq?.value)).font(valueFont(40))
+                Text(Format.pct(nasdaq?.changePct)).font(valueFont(29)).foregroundStyle(movement(nasdaq?.changePct))
+                Spacer()
+                Text(Format.stale(nasdaq?.state, nasdaq?.asOf, held: feed.state.holdsOldValues)
+                     ?? nasdaq?.asOf.map { Format.clockTime($0) + " ET" } ?? "Waiting for quote")
+                    .font(valueFont(24)).foregroundStyle(Ink.muted)
+            }.modifier(Surface(inset: 16))
             VStack(alignment: .leading, spacing: 0) {
                 HStack(spacing: 18) {
                     label("Instrument").frame(maxWidth: .infinity, alignment: .leading)
@@ -64,13 +75,13 @@ struct MarketsScreen: View {
 
 struct ServerScreen: View {
     @State private var showVoice = false
-    @AppStorage("sectorRotationSeconds") private var interval = 45
+    @AppStorage(OverviewRotation.key) private var interval = OverviewRotation.defaultSeconds
     @ObservedObject var feed: MarketFeed
     var showOverview: () -> Void
     @State private var draft = ""
     @State private var validation: String?
     private static let sourceNames = [
-        "alpaca": "Alpaca equities", "breadth": "Stock breadth", "databento": "Databento indices",
+        "alpaca": "Alpaca equities", "alpaca_stream": "Alpaca live trades", "breadth": "Stock breadth", "databento": "Databento indices",
         "charts": "Benchmark charts", "sectors": "Sector ETFs"
     ]
 
@@ -109,7 +120,7 @@ struct ServerScreen: View {
                     }
                     ScrollView {
                         VStack(alignment: .leading, spacing: 9) {
-                            ForEach(["alpaca", "breadth", "databento", "charts", "sectors", "calendar", "regime"], id: \.self) { key in
+                            ForEach(["alpaca", "alpaca_stream", "breadth", "databento", "charts", "sectors", "calendar", "regime"], id: \.self) { key in
                                 Rectangle().fill(Ink.border).frame(height: 1)
                                 let source = feed.snapshot?.sources[key]
                                 HStack {
@@ -130,7 +141,7 @@ struct ServerScreen: View {
             HStack(spacing:20) {
                 Button("Voice alerts") { showVoice = true }.buttonStyle(RemoteStyle())
                 Text("Overview rotation").font(.system(size:26)).foregroundStyle(Ink.muted)
-                ForEach([30,45,60,90], id:\.self) { seconds in
+                ForEach(OverviewRotation.choices, id:\.self) { seconds in
                     Button("\(seconds)s") { interval = seconds }.buttonStyle(RemoteStyle(selected:interval == seconds))
                 }
             }

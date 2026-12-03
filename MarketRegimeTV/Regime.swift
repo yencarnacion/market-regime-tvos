@@ -94,7 +94,14 @@ struct RegimeBoard: View {
                             TapeLine(samples:c.closes).frame(height:(data?.pressure?.isEmpty == false ? 56 : 90))
                             HStack { Text(Format.time(c.start));Spacer();Text(Format.time(c.through)+" ET") }.font(valueFont(21)).foregroundStyle(Ink.muted)
                         }
-                        if let t=r?.tape {Text("Last " + Format.number(t.price) + "    VWAP " + Format.number(t.vwap) + "    Low " + Format.number(t.phase_low > 0 ? t.phase_low : nil)).font(valueFont(25))}
+                        if let t = r?.tape {
+                            let spy = data?.sectorBenchmark
+                            let live = spy?.state == "current" && !feed.state.holdsOldValues &&
+                                spy?.asOf.map { $0 >= (s?.start ?? .distantFuture) } == true ? spy?.value : nil
+                            Text((live == nil ? "Bar close " : "Last ") + Format.number(live ?? t.price) +
+                                 "    VWAP " + Format.number(t.vwap) + "    Low " + Format.number(t.phase_low > 0 ? t.phase_low : nil))
+                                .font(valueFont(25))
+                        }
                         if let p=data?.pressure?.last, s?.phase=="regular" {
                             Text("Snapshot pressure · up − down  " + (p.net > 0 ? "+" : "") + String(p.net) + " / " + String(p.compared) + " updates").font(valueFont(23))
                             if let points=data?.pressure, points.count>1 { TapeLine(samples:points.map{Double($0.net)},signed:true).frame(height:36) }

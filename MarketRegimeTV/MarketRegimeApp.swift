@@ -1,10 +1,26 @@
 import SwiftUI
 import UIKit
 
+enum OverviewRotation {
+    static let key = "sectorRotationSeconds"
+    static let defaultSeconds = 15
+    static let choices = [defaultSeconds, 30, 45, 60, 90]
+
+    static func migrate(_ defaults: UserDefaults) {
+        let flag = "migratedOverviewRotationTo15"
+        guard !defaults.bool(forKey: flag) else { return }
+        if defaults.integer(forKey: key) == 45 {
+            defaults.set(defaultSeconds, forKey: key)
+        }
+        defaults.set(true, forKey: flag)
+    }
+}
+
 @main
 struct MarketRegimeApp: App {
     init() {
         let defaults = UserDefaults.standard
+        OverviewRotation.migrate(defaults)
         guard !defaults.bool(forKey: "migratedEnglishVoiceSettings") else { return }
         if defaults.string(forKey: "kokoroSpeechURL") == "http://10.17.17.99:8880/v1/audio/speech" {
             defaults.removeObject(forKey: "kokoroSpeechURL")
@@ -23,7 +39,7 @@ private struct Session: Equatable { let active: Bool; let revision: Int }
 struct Dashboard: View {
     @Environment(\.scenePhase) private var phase
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
-    @AppStorage("sectorRotationSeconds") private var interval = 45
+    @AppStorage(OverviewRotation.key) private var interval = OverviewRotation.defaultSeconds
     @AppStorage("holdDashboard") private var hold = false
     @State private var openedLive = false
     @StateObject private var speech = RegimeSpeech()

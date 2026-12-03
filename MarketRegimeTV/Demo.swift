@@ -49,6 +49,7 @@ enum Demo {
                               benchmarkChart: SessionChart(prior: PriorSession(start: chartOpen.addingTimeInterval(-3*86400), end: chartOpen.addingTimeInterval(-3*86400+210*60), closes: prior), start: chartOpen, end: chartOpen.addingTimeInterval(390*60),
                                                            through: snapshotTime, closes: closes),
                               sectors: sectors, sectorBenchmark: spy)
+        snap.nasdaqETF = Quote(symbol: "ONEQ", value: 96.50, asOf: snapshotTime, state: "current", changePct: 0.78)
         snap.session=TradingSession(phase:"regular",venue:"regular",feed:"sip",trade_date:"2026-11-30",start:chartOpen,end:chartOpen.addingTimeInterval(390*60),next_open:chartOpen.addingTimeInterval(86400))
         snap.regime=RegimeReading(outcomes:SampleOutcomes(breakouts:SetupCount(hits:2,trials:3),reversions:SetupCount(hits:0,trials:1)),bias:"bullish",breakouts:"favorable",reversion:"unfavorable",quality:"supported",phase:"regular",as_of:snapshotTime,
                                  reasons:["SPY and QQQ are advancing above phase VWAP.","Seven of eleven sectors are up. Stock breadth confirms the move."],

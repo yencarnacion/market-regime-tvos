@@ -102,13 +102,14 @@ struct MarketBreadthCard: View {
     @ObservedObject var feed: MarketFeed
 
     var body: some View {
-        let b = feed.snapshot?.breadth
+        let b = feed.snapshot?.overviewBreadth
+        let lastSession = feed.snapshot?.showsRegularClose == true
         let hasClose = (b?.comparedToClose ?? 0) > 0
         let hasVWAP = (b?.comparedToVWAP ?? 0) > 0
         let pct = hasVWAP ? b?.aboveVWAPPct : nil
         return VStack(alignment: .leading, spacing: 7) {
             HStack {
-                Text("Market breadth").font(.system(size: 38, weight: .semibold))
+                Text(lastSession ? "Last session breadth" : "Market breadth").font(.system(size: 38, weight: .semibold))
                 Spacer()
                 Image(systemName: "chart.bar.xaxis").font(.system(size: 28)).foregroundStyle(Ink.muted)
             }
@@ -116,7 +117,7 @@ struct MarketBreadthCard: View {
                 Text(Format.pct(pct, 1, signed: false)).font(valueFont(78)).tracking(-4).foregroundStyle(Ink.mint)
                 Text("above VWAP").font(.system(size: 31)).foregroundStyle(Ink.paper)
             }
-            Text(hasVWAP ? "\(Format.count(b!.aboveVWAP)) of \(Format.count(b!.comparedToVWAP)) eligible stocks" : "Waiting for same-session VWAP")
+            Text(hasVWAP ? "\(Format.count(b!.aboveVWAP)) of \(Format.count(b!.comparedToVWAP)) eligible stocks" : (lastSession ? "No saved regular-session VWAP" : "Waiting for same-session VWAP"))
                 .font(.system(size: 25)).foregroundStyle(Ink.muted)
             Rectangle().fill(Ink.border).frame(height: 1.5).padding(.vertical, 4)
             HStack(spacing: 14) {
@@ -136,10 +137,12 @@ struct MarketBreadthCard: View {
             Spacer(minLength: 0)
             HStack {
                 if let b, b.universeSize > 0 {
-                    Text("\(Format.count(b.comparedToClose)) of \(Format.count(b.universeSize)) compared to close")
+                    Text("\(Format.count(b.comparedToClose)) / \(Format.count(b.universeSize)) stocks")
                 }
                 Spacer()
-                if let stale = Format.stale(b?.state, b?.asOf, held: feed.state.holdsOldValues) { Text(stale).foregroundStyle(Ink.amber) }
+                if lastSession, let at = b?.asOf { Text(Format.when(at)).font(valueFont(20)) }
+                else if let stale = Format.stale(b?.state, b?.asOf, held: feed.state.holdsOldValues) { Text(stale).foregroundStyle(Ink.amber) }
+                else if let at = b?.asOf { Text(Format.clockTime(at) + " ET").font(valueFont(19)) }
             }.font(.system(size: 22)).foregroundStyle(Ink.muted)
         }.modifier(Surface(inset:26))
     }
