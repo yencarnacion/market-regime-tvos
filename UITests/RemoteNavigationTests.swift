@@ -14,7 +14,13 @@ final class RemoteNavigationTests: XCTestCase {
         app.launchArguments = ["-marketServerURL", "", "-holdDashboard", "NO", "-sectorRotationSeconds", "45"]
         app.launch()
         let remote = XCUIRemote.shared
-        XCTAssertTrue(app.staticTexts["Spot volatility"].waitForExistence(timeout: 8))
+        XCTAssertTrue(app.staticTexts["Equity benchmarks"].waitForExistence(timeout: 8))
+        let breadth = app.staticTexts["Market breadth"]
+        let vix = app.staticTexts["Spot volatility"]
+        XCTAssertTrue(breadth.exists && vix.exists)
+        XCTAssertLessThan(breadth.frame.midX, vix.frame.minX)
+        XCTAssertLessThan(breadth.frame.minY, app.staticTexts["Equity benchmarks"].frame.minY)
+        XCTAssertTrue(app.descendants(matching: .any)["Advancing session chart"].exists)
         XCTAssertTrue(app.buttons["SPY session chart"].exists)
         capture(app, "benchmarks-1080")
         remote.press(.down)
@@ -22,7 +28,7 @@ final class RemoteNavigationTests: XCTestCase {
         XCTAssertTrue(app.buttons["Back to overview"].waitForExistence(timeout: 5))
         capture(app, "benchmark-detail-1080")
         remote.press(.menu)
-        XCTAssertTrue(app.staticTexts["Spot volatility"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Equity benchmarks"].waitForExistence(timeout: 5))
         remote.press(.right)
         remote.press(.select)
         XCTAssertTrue(app.staticTexts["Sector performance"].waitForExistence(timeout: 5))
@@ -47,7 +53,7 @@ final class RemoteNavigationTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Favorable"].exists)
         capture(app,"regime-1080")
         remote.press(.menu)
-        XCTAssertTrue(app.staticTexts["Spot volatility"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Equity benchmarks"].waitForExistence(timeout: 5))
     }
 
     private func focus(_ target: XCUIElement, in app: XCUIApplication) {
@@ -82,7 +88,7 @@ final class RemoteNavigationTests: XCTestCase {
         XCTAssertTrue(previous.hasFocus)
         focus(next, in: app)
         XCUIRemote.shared.press(.select)
-        XCTAssertTrue(app.staticTexts["Spot volatility"].waitForExistence(timeout: 3))
+        XCTAssertTrue(app.staticTexts["Equity benchmarks"].waitForExistence(timeout: 3))
         XCUIRemote.shared.press(.select)
         XCTAssertTrue(app.staticTexts["Sector performance"].waitForExistence(timeout: 3))
         XCTAssertTrue(app.buttons["Resume rotation"].exists)
@@ -95,7 +101,7 @@ final class RemoteNavigationTests: XCTestCase {
         app.launchArguments = ["-marketServerURL", "", "-holdDashboard", "NO"]
         let remote = XCUIRemote.shared
         app.launch()
-        XCTAssertTrue(app.staticTexts["Spot volatility"].waitForExistence(timeout: 8))
+        XCTAssertTrue(app.staticTexts["Equity benchmarks"].waitForExistence(timeout: 8))
         focus(app.buttons["Server"], in: app)
         remote.press(.select)
         let field = app.textFields["Custom rotation in seconds"]
@@ -134,7 +140,7 @@ final class RemoteNavigationTests: XCTestCase {
         let remote = XCUIRemote.shared
         let hold = app.buttons["Hold view · 6s"]
         let resume = app.buttons["Resume rotation"]
-        XCTAssertTrue(app.staticTexts["Spot volatility"].waitForExistence(timeout: 8))
+        XCTAssertTrue(app.staticTexts["Equity benchmarks"].waitForExistence(timeout: 8))
         focus(hold, in: app)
         remote.press(.select)
         XCTAssertTrue(resume.waitForExistence(timeout: 3))
@@ -184,6 +190,6 @@ final class RemoteNavigationTests: XCTestCase {
         app.launchArguments = ["-marketServerURL", "", "-holdDashboard", "NO", "-sectorRotationSeconds", "3"]
         app.launch()
         XCTAssertTrue(app.staticTexts["Sector performance"].waitForExistence(timeout: 10))
-        XCTAssertTrue(app.staticTexts["Spot volatility"].waitForExistence(timeout: 8))
+        XCTAssertTrue(app.staticTexts["Equity benchmarks"].waitForExistence(timeout: 8))
     }
 }

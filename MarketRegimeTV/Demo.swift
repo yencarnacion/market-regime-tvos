@@ -2,6 +2,28 @@ import Foundation
 
 enum Demo {
     static let snapshotTime = Date(timeIntervalSince1970: 1_796_065_500) // Fixed sample session.
+    static let breadthDay: BreadthDay? = {
+        let b = snapshot.breadth
+        guard let bounds = snapshot.breadthSessionBounds, let final = BreadthPoint(b) else { return nil }
+        var day = BreadthDay(start: bounds.start, end: bounds.end)
+        let minutes = Int(final.at.timeIntervalSince(bounds.start) / 60)
+        for i in 0..<minutes {
+            let t = Double(i) / Double(minutes)
+            let wave = sin(t * 18) * 0.035 + sin(t * 93) * 0.008
+            let advances = Int(Double(b.comparedToClose) * (0.42 + 0.2 * t + wave))
+            let flat = Int(100 - 25 * t + 8 * sin(t * 22))
+            let vwap = Int(Double(b.comparedToVWAP) * (0.47 + 0.18 * t + 1.4 * wave))
+            let sample = Breadth(asOf: bounds.start.addingTimeInterval(Double(i * 60)), session: b.session,
+                                 universeSize: b.universeSize, advancing: advances,
+                                 declining: b.comparedToClose - advances - flat, unchanged: flat,
+                                 comparedToClose: b.comparedToClose, aboveVWAP: vwap,
+                                 comparedToVWAP: b.comparedToVWAP, aboveVWAPPct: nil, state: "current")
+            if let point = BreadthPoint(sample) { _ = day.record(point) }
+        }
+        _ = day.record(final)
+        return day
+    }()
+
     static let snapshot: MarketSnapshot = {
         var equities = [("SPY", 648.32, 0.84), ("QQQ", 589.46, 1.16),
                         ("IWM", 231.08, -0.27), ("DIA", 458.71, 0.41)].map {

@@ -42,6 +42,62 @@ final class MarketRegimeTVTests: XCTestCase {
         XCTAssertNil(s.overviewBreadth)
     }
 
+    func testBreadthHistoryUsesSessionTimeAndIndependentDenominators() throws {
+        let start = try Date("2026-11-27T14:30:00Z", strategy: .iso8601)
+        let end = start.addingTimeInterval(210 * 60)
+        func point(_ offset: Double, vw: Int = 8, eligible: Int = 10) throws -> BreadthPoint {
+            try XCTUnwrap(BreadthPoint(Breadth(asOf: start.addingTimeInterval(offset), session: "2026-11-27",
+                                             universeSize: 20, advancing: 12, declining: 7, unchanged: 1,
+                                             comparedToClose: 20, aboveVWAP: vw, comparedToVWAP: eligible,
+                                             aboveVWAPPct: nil, state: "current")))
+        }
+        var day = BreadthDay(start: start, end: end)
+        XCTAssertFalse(try day.record(point(-1)))
+        XCTAssertTrue(try day.record(point(10)))
+        XCTAssertTrue(try day.record(point(50)))
+        XCTAssertFalse(try day.record(point(45)))
+        XCTAssertTrue(try day.record(point(80)))
+        XCTAssertTrue(try day.record(point(240, vw: 0, eligible: 0)))
+        XCTAssertEqual(day.points.count, 3)
+        XCTAssertTrue(day.connects(day.points[0].at, day.points[1].at))
+        XCTAssertFalse(day.connects(day.points[1].at, day.points[2].at))
+        XCTAssertEqual(BreadthMetric.vwap.share(day.points[0]), 0.8)
+        XCTAssertEqual(BreadthMetric.advancing.share(day.points[0]), 0.6)
+        XCTAssertNil(BreadthMetric.vwap.share(day.points[2]))
+        XCTAssertFalse(try day.record(point(210 * 60 + 1)))
+        var frame = Demo.snapshot
+        frame.session = TradingSession(phase: "regular", venue: "regular", feed: "sip", start: start, end: end)
+        XCTAssertEqual(frame.breadthSessionBounds?.end, end)
+        frame.session?.phase = "premarket"
+        frame.session?.last_close = start.addingTimeInterval(-86400)
+        XCTAssertNil(frame.breadthSessionBounds)
+        let scale = BreadthScale(points: day.points)
+        XCTAssertEqual(scale.range(for: .advancing), scale.range(for: .declining))
+        XCTAssertTrue(scale.range(for: .vwap).contains(0.5))
+        XCTAssertTrue(scale.range(for: .unchanged).contains(0.05))
+        day.stepMinutes = 5
+        XCTAssertFalse(try day.record(point(300)))
+        let restored = try JSONDecoder().decode(BreadthDay.self, from: JSONEncoder().encode(day))
+        XCTAssertEqual(restored.points.last?.at, day.points.last?.at)
+    }
+
+    func testArchiveDecodesAndPrefersObservedMinutes() throws {
+        let estimate = #"{"as_of":"2026-12-02T14:35:00Z","universe_size":10,"advancing":6,"declining":3,"unchanged":1,"compared_to_close":10,"above_vwap":5,"compared_to_vwap":9,"state":"estimated"}"#
+        let observed = estimate.replacingOccurrences(of: "14:35:00", with: "14:34:50").replacingOccurrences(of: "estimated", with: "current")
+        let second = estimate.replacingOccurrences(of: "14:35:00", with: "14:40:00")
+        let wire = """
+        {"version":1,"revision":12,"sessions":[{"open":"2026-12-02T14:30:00Z","close":"2026-12-02T21:00:00Z","observed":[\(observed)],"bar_estimates":[\(estimate),\(second)]}]}
+        """
+        let archive = try MarketSnapshot.wireDecoder().decode(BreadthArchiveResponse.self, from: Data(wire.utf8))
+        let session = try XCTUnwrap(archive.sessions.first)
+        let day = session.merged(with: nil)
+        XCTAssertEqual(day.plotPoints.map(\.estimated), [false, true])
+        XCTAssertEqual(day.plotPoints.first?.point.at, session.observed.first?.asOf)
+        let empty = BreadthArchiveResponse.ArchivedSession(open: day.start, close: day.end, observed: [], barEstimates: [])
+        XCTAssertEqual(empty.merged(with: day).plotPoints.count, 2)
+        XCTAssertEqual(day.universeSize, 10)
+    }
+
     func testCustomRotationAcceptsPositiveWholeSeconds() {
         XCTAssertEqual(OverviewRotation.seconds(from: " 7 "), 7)
         XCTAssertEqual(OverviewRotation.seconds(from: "0042"), 42)

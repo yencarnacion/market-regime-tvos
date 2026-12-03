@@ -88,7 +88,7 @@ struct Dashboard: View {
                     if showsVideo {
                         VStack(spacing: 16) {
                             LiveVideoPanel(video: video, muted: $videoMuted)
-                            MarketBreadthCard(feed: feed).frame(height: 368)
+                            SpotVolatilityCard(feed: feed).frame(height: 368)
                         }.frame(width: 520)
                     }
                 }

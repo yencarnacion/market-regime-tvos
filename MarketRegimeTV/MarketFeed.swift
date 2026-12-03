@@ -29,6 +29,12 @@ final class MarketFeed: ObservableObject {
     private var lastCacheMinute: Int?
     private static let chartCache = URL.cachesDirectory.appending(path: "market-regime-vix.json")
     private var closingPrices: ClosingPrices?
+    private(set) var breadthDay: BreadthDay?
+    private(set) var priorBreadthDay: BreadthDay?
+    private var archiveRevision: Int64?
+    private static let breadthFile = URL.cachesDirectory.appending(path: "market-regime-breadth.json")
+    private var breadthDirty = false
+    private var breadthSaveMinute: Int?
     private let defaults: UserDefaults
 
     init(defaults: UserDefaults = .standard) {
@@ -42,7 +48,9 @@ final class MarketFeed: ObservableObject {
         if address.isEmpty {
             snapshot = Demo.snapshot
             vixChart = Demo.snapshot.vixChart
+            breadthDay = Demo.breadthDay
         } else {
+            restoreBreadth()
             restoreVIXCache()
         }
     }
@@ -62,6 +70,72 @@ final class MarketFeed: ObservableObject {
             defaults.set(data, forKey: "benchmarkClosingPrices")
             closingPrices = cache
         }
+    }
+
+    private func restoreBreadth() {
+        breadthDay = nil
+        priorBreadthDay = nil
+        archiveRevision = nil
+        breadthDirty = false
+        breadthSaveMinute = nil
+        if let data = try? Data(contentsOf: Self.breadthFile),
+           let cache = try? JSONDecoder().decode(BreadthCache.self, from: data), cache.address == address {
+            breadthDay = cache.day
+            priorBreadthDay = cache.previous
+        }
+    }
+
+    private func saveBreadth() {
+        guard breadthDirty, !address.isEmpty, let day = breadthDay else { return }
+        do {
+            let data = try JSONEncoder().encode(BreadthCache(address: address, day: day, previous: priorBreadthDay))
+            try data.write(to: Self.breadthFile, options: .atomic)
+            breadthDirty = false
+        } catch { /* Retry on the next minute or when the app leaves the foreground. */ }
+    }
+
+    private func updateBreadth(_ frame: MarketSnapshot) {
+        let bounds = frame.breadthSessionBounds
+        if let bounds, breadthDay?.start != bounds.start || breadthDay?.end != bounds.end {
+            if let old = breadthDay, old.end < bounds.start { priorBreadthDay = old }
+            else { priorBreadthDay = nil }
+            breadthDay = BreadthDay(start: bounds.start, end: bounds.end)
+            breadthDirty = false
+            breadthSaveMinute = nil
+        }
+        guard let dayEnd = breadthDay?.end,
+              bounds != nil || (frame.showsRegularClose && frame.session?.last_close == dayEnd),
+              let b = frame.overviewBreadth, frame.showsRegularClose || b.state == "current",
+              let point = BreadthPoint(b), point.at <= frame.generatedAt else { return }
+        if breadthDay?.record(point) == true {
+            breadthDay?.universeSize = b.universeSize
+            breadthDirty = true
+        }
+        let minute = Int(frame.generatedAt.timeIntervalSince1970 / 60)
+        if breadthDirty && (minute != breadthSaveMinute || frame.showsRegularClose) {
+            saveBreadth()
+            breadthSaveMinute = minute
+        }
+    }
+
+    private func fetchArchive(_ url: URL, using session: URLSession, run: Int) async {
+        do {
+            let endpoint = url.appending(queryItems: [URLQueryItem(name: "history", value: "breadth")])
+            let (raw, response) = try await session.data(for: URLRequest(url: endpoint, timeoutInterval: 12))
+            guard (response as? HTTPURLResponse)?.statusCode == 200 else { return }
+            let archive = try MarketSnapshot.wireDecoder().decode(BreadthArchiveResponse.self, from: raw)
+            guard !Task.isCancelled, run == revision, archive.version == 1,
+                  let expected = snapshot?.breadthSessionBounds?.end,
+                  let current = archive.sessions.last(where: { $0.close == expected }) else { return }
+            breadthDay = current.merged(with: breadthDay)
+            if let prev = archive.sessions.last(where: { $0.close < current.open }) {
+                priorBreadthDay = prev.merged(with: priorBreadthDay)
+            }
+            archiveRevision = archive.revision
+            breadthDirty = true
+            saveBreadth()
+            objectWillChange.send()
+        } catch { /* Live observations continue; the next request retries. */ }
     }
 
     private func restoreVIXCache() {
@@ -114,18 +188,27 @@ final class MarketFeed: ObservableObject {
 
     func connect(_ input: String) throws {
         let url = try ServerEndpoint(input).http.absoluteString
-        if address != url { snapshot = nil; vixChart = nil; lastSavedChart = nil; lastCacheMinute = nil }
+        if address != url {
+            saveBreadth()
+            address = url
+            restoreBreadth()
+            snapshot = nil; vixChart = nil; lastSavedChart = nil; lastCacheMinute = nil
+        }
         defaults.set(url, forKey: Self.preference)
         defaults.set(url, forKey: "lastMarketServerURL")
-        address = url
         state = .connecting
         revision += 1
     }
 
     func demo() {
+        saveBreadth()
         defaults.removeObject(forKey: Self.preference)
         address = ""
         state = .demo
+        breadthDirty = false
+        breadthDay = Demo.breadthDay
+        priorBreadthDay = nil
+        archiveRevision = nil
         vixChart = Demo.snapshot.vixChart
         snapshot = Demo.snapshot
         revision += 1
@@ -134,7 +217,7 @@ final class MarketFeed: ObservableObject {
     func monitor(active: Bool) async {
         let run = revision
         guard !address.isEmpty else { return }
-        guard active else { state = .paused; return }
+        guard active else { saveBreadth(); state = .paused; return }
         guard let endpoint = try? ServerEndpoint(address) else {
             state = .retrying(FeedError.address.localizedDescription)
             return
@@ -142,7 +225,9 @@ final class MarketFeed: ObservableObject {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.waitsForConnectivity = false
         let session = URLSession(configuration: configuration)
-        defer { session.invalidateAndCancel() }
+        var historyRequest: Task<Void, Never>?
+        var nextHistoryRequest = Date.distantPast
+        defer { historyRequest?.cancel(); session.invalidateAndCancel() }
         var delay = 1
         state = .connecting
         while !Task.isCancelled && run == revision {
@@ -177,7 +262,13 @@ final class MarketFeed: ObservableObject {
                             if vixCoverageStart == nil { vixCoverageStart = fresh.generatedAt }
                         } else { vixCoverageStart = nil }
                         updateVIX(fresh)
+                        updateBreadth(fresh)
                         snapshot = fresh
+                        if let version = fresh.historyRevision, version != archiveRevision, Date() >= nextHistoryRequest {
+                            nextHistoryRequest = Date().addingTimeInterval(45)
+                            historyRequest?.cancel()
+                            historyRequest = Task { await fetchArchive(endpoint.http, using: session, run: run) }
+                        }
                         if state != .receiving { state = .receiving }
                         delay = 1
                     }

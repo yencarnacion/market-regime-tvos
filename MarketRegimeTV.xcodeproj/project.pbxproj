@@ -19,6 +19,7 @@
 		72287FDDB02AA1C93965A6B2 /* RemoteNavigationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5D6CE10DB189D4A50C13F718 /* RemoteNavigationTests.swift */; };
 		929FEEE26ACA99863B9F982D /* Regime.swift in Sources */ = {isa = PBXBuildFile; fileRef = 74BF4902D7C33F94C0DD900B /* Regime.swift */; };
 		A5808CC6C917DED39819B251 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = FD828BC8629557071BDCBFF5 /* Assets.xcassets */; };
+		DB17C1108157EB626FE4AE25 /* BreadthHistory.swift in Sources */ = {isa = PBXBuildFile; fileRef = DB17C21082B803414E463947 /* BreadthHistory.swift */; };
 		ACD587A68F57EB626FE4AE25 /* MarketData.swift in Sources */ = {isa = PBXBuildFile; fileRef = C7BEADCEB8B803414E463947 /* MarketData.swift */; };
 		CD4C4DAD47900255B0E908F7 /* RegimeSpeech.swift in Sources */ = {isa = PBXBuildFile; fileRef = 87050D67A30DE1736784A8F7 /* RegimeSpeech.swift */; };
 		D45B553B04ED8E56CAA42B53 /* MarketRegimeApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 65BD502BDD6FB5AD73DA2E39 /* MarketRegimeApp.swift */; };
@@ -60,6 +61,7 @@
 		996B11E6DC4CC8B0D727FCE6 /* Style.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Style.swift; sourceTree = "<group>"; };
 		A432B1419D44E3C36D9A9B5A /* Screens.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Screens.swift; sourceTree = "<group>"; };
 		BA04B7A533B00F8345378CE7 /* Demo.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Demo.swift; sourceTree = "<group>"; };
+		DB17C21082B803414E463947 /* BreadthHistory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BreadthHistory.swift; sourceTree = "<group>"; };
 		C7BEADCEB8B803414E463947 /* MarketData.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MarketData.swift; sourceTree = "<group>"; };
 		D6B81D3C923D620327807526 /* MarketRegimeTVTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MarketRegimeTVTests.swift; sourceTree = "<group>"; };
 		D89910A1BBC89F93F0752CC2 /* MarketFeed.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MarketFeed.swift; sourceTree = "<group>"; };
@@ -122,6 +124,7 @@
 				49E46FF71240B86BEC1CF7FF /* Info.plist */,
 				448351A2F6C92FD93613A288 /* LiveVideo.swift */,
 				17B232A6870343CF2A373A13 /* MarketAlertCue.swift */,
+				DB17C21082B803414E463947 /* BreadthHistory.swift */,
 				C7BEADCEB8B803414E463947 /* MarketData.swift */,
 				D89910A1BBC89F93F0752CC2 /* MarketFeed.swift */,
 				65BD502BDD6FB5AD73DA2E39 /* MarketRegimeApp.swift */,
@@ -278,6 +281,7 @@
 				658A420AE64C6D2225BE6621 /* Demo.swift in Sources */,
 				F8B9C2A51940BBB303191370 /* LiveVideo.swift in Sources */,
 				4A4A7C401113CBC8C735D1B3 /* MarketAlertCue.swift in Sources */,
+				DB17C1108157EB626FE4AE25 /* BreadthHistory.swift in Sources */,
 				ACD587A68F57EB626FE4AE25 /* MarketData.swift in Sources */,
 				672C6657509041C30411FB7A /* MarketFeed.swift in Sources */,
 				D45B553B04ED8E56CAA42B53 /* MarketRegimeApp.swift in Sources */,

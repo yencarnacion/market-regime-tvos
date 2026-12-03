@@ -52,6 +52,7 @@ struct MarketSnapshot: Decodable {
     var sectors: [Quote]? = nil
     var sectorBenchmark: Quote? = nil
     var nasdaqETF: Quote? = nil
+    var historyRevision: Int64? = nil
     var session: TradingSession? = nil
     var regime: RegimeReading? = nil
     var lastSession: SessionReview? = nil
@@ -64,14 +65,14 @@ struct MarketSnapshot: Decodable {
     var vix: Quote? { indices.first { $0.symbol == "VIX" } }
 
     enum CodingKeys: String, CodingKey {
-        case vixChart = "vix_chart", nasdaqETF = "nasdaq_etf"
+        case vixChart = "vix_chart", nasdaqETF = "nasdaq_etf", historyRevision = "history_revision"
         case session, regime, macro, announcement, lastSession = "last_session", pressure = "price_pressure", phaseChart = "phase_chart"
         case version = "schema_version", generatedAt = "generated_at", equityFeed = "equity_feed"
         case benchmarkChart = "benchmark_chart", sectors, sectorBenchmark = "sector_benchmark"
         case indexDataset = "index_dataset", equities, indices, breadth, sources
     }
 
-    static func decode(_ data: Data) throws -> Self {
+    static func wireDecoder() -> JSONDecoder {
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .custom { decoder in
             let field = try decoder.singleValueContainer()
@@ -83,7 +84,11 @@ struct MarketSnapshot: Decodable {
             }
             throw DecodingError.dataCorruptedError(in: field, debugDescription: "Invalid market timestamp")
         }
-        let result = try decoder.decode(Self.self, from: data)
+        return decoder
+    }
+
+    static func decode(_ data: Data) throws -> Self {
+        let result = try wireDecoder().decode(Self.self, from: data)
         guard result.version == 1 else { throw FeedError.unsupportedVersion }
         return result
     }
