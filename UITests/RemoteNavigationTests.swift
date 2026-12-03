@@ -50,6 +50,82 @@ final class RemoteNavigationTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Spot volatility"].waitForExistence(timeout: 5))
     }
 
+    private func focus(_ target: XCUIElement, in app: XCUIApplication) {
+        let remote = XCUIRemote.shared
+        var lastFrame: CGRect?
+        for _ in 0..<16 {
+            if target.hasFocus { return }
+            let current = app.descendants(matching: .any).matching(NSPredicate(format: "hasFocus == YES")).firstMatch
+            guard current.exists || current.waitForExistence(timeout: 3) else { break }
+            let from = current.frame, to = target.frame
+            let stalled = lastFrame == from
+            lastFrame = from
+            if !stalled && abs(from.midY - to.midY) > max(from.height, to.height) / 2 {
+                remote.press(to.midY > from.midY ? .down : .up)
+            } else {
+                remote.press(to.midX > from.midX ? .right : .left)
+            }
+        }
+        XCTAssertTrue(target.hasFocus, "Remote could not reach " + target.label)
+    }
+
+    func testFooterArrowsWrapBothWaysWhileHeld() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-marketServerURL", "", "-holdDashboard", "YES"]
+        app.launch()
+        let previous = app.buttons["previousOverviewCard"], next = app.buttons["nextOverviewCard"]
+        XCTAssertTrue(previous.waitForExistence(timeout: 8))
+        focus(previous, in: app)
+        XCUIRemote.shared.press(.select)
+        XCTAssertTrue(app.staticTexts["Regular session"].waitForExistence(timeout: 3))
+        XCTAssertTrue(previous.hasFocus)
+        focus(next, in: app)
+        XCUIRemote.shared.press(.select)
+        XCTAssertTrue(app.staticTexts["Spot volatility"].waitForExistence(timeout: 3))
+        XCUIRemote.shared.press(.select)
+        XCTAssertTrue(app.staticTexts["Sector performance"].waitForExistence(timeout: 3))
+        XCTAssertTrue(app.buttons["Resume rotation"].exists)
+        capture(app, "manual-overview-paging")
+    }
+
+    func testCustomRotationEntryPersists() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-marketServerURL", "", "-holdDashboard", "NO"]
+        let remote = XCUIRemote.shared
+        app.launch()
+        XCTAssertTrue(app.staticTexts["Spot volatility"].waitForExistence(timeout: 8))
+        focus(app.buttons["Server"], in: app)
+        remote.press(.select)
+        let field = app.textFields["Custom rotation in seconds"]
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        let preset = app.buttons["90s"]
+        focus(preset, in: app)
+        remote.press(.select)
+        focus(field, in: app)
+        remote.press(.select)
+        app.typeText("23")
+        let done = app.buttons["done"]
+        focus(done, in: app)
+        remote.press(.select)
+        let entered = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", "23"), object: field)
+        XCTAssertEqual(XCTWaiter.wait(for: [entered], timeout: 5), .completed)
+        let set = app.buttons["Set"]
+        XCTAssertTrue(set.isEnabled)
+        focus(set, in: app)
+        remote.press(.select)
+        app.terminate()
+        app.launch()
+        XCTAssertTrue(app.buttons["Hold view · 23s"].waitForExistence(timeout: 8))
+        focus(app.buttons["Server"], in: app)
+        remote.press(.select)
+        XCTAssertEqual(field.value as? String, "23")
+        capture(app, "custom-rotation-seconds")
+        focus(app.buttons["15s"], in: app)
+        remote.press(.select)
+    }
+
     func testHeldDashboardCanResumeFromTheRemote() {
         continueAfterFailure = false
         let app = XCUIApplication()
@@ -59,8 +135,8 @@ final class RemoteNavigationTests: XCTestCase {
         let hold = app.buttons["Hold view · 6s"]
         let resume = app.buttons["Resume rotation"]
         XCTAssertTrue(app.staticTexts["Spot volatility"].waitForExistence(timeout: 8))
-        for _ in 0..<4 where !hold.hasFocus { remote.press(.down) }
-        if hold.hasFocus { remote.press(.select) }
+        focus(hold, in: app)
+        remote.press(.select)
         XCTAssertTrue(resume.waitForExistence(timeout: 3))
         let rotated = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == YES"),
                                                 object: app.staticTexts["Sector performance"])

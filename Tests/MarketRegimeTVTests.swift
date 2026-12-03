@@ -42,6 +42,14 @@ final class MarketRegimeTVTests: XCTestCase {
         XCTAssertNil(s.overviewBreadth)
     }
 
+    func testCustomRotationAcceptsPositiveWholeSeconds() {
+        XCTAssertEqual(OverviewRotation.seconds(from: " 7 "), 7)
+        XCTAssertEqual(OverviewRotation.seconds(from: "0042"), 42)
+        for invalid in ["", "0", "-1", "2.5", "5s", "9999999999999999999999"] {
+            XCTAssertNil(OverviewRotation.seconds(from: invalid), invalid)
+        }
+    }
+
     func testGoSnapshotWithNanosecondsAndUnavailableValues() throws {
         let data = Data(#"""
         {"schema_version":1,"generated_at":"2026-11-30T15:30:00.123456789Z","equity_feed":"sip","index_dataset":"DBIX.CORE",

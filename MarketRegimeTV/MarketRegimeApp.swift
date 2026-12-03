@@ -6,6 +6,13 @@ enum OverviewRotation {
     static let defaultSeconds = 15
     static let choices = [defaultSeconds, 30, 45, 60, 90]
 
+    static func seconds(from entry: String) -> Int? {
+        let digits = entry.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard digits.allSatisfy({ $0 >= "0" && $0 <= "9" }),
+              let seconds = UInt32(digits), seconds > 0 else { return nil }
+        return Int(seconds)
+    }
+
     static func migrate(_ defaults: UserDefaults) {
         let flag = "migratedOverviewRotationTo15"
         guard !defaults.bool(forKey: flag) else { return }
@@ -46,7 +53,9 @@ struct Dashboard: View {
     @StateObject private var video = LiveVideo()
     @AppStorage("liveVideoMuted") private var videoMuted = true
     @AppStorage("speakRegime") private var speak = true
-    private enum Slide { case benchmarks, sectors, regime }
+    private enum Slide: String {
+        case benchmarks = "Benchmarks", sectors = "Sectors", regime = "Regime"
+    }
     @State private var slide = Slide.benchmarks
     @State private var detailSymbol: String?
     @State private var viewGeneration = 0
@@ -86,8 +95,19 @@ struct Dashboard: View {
                 Spacer(minLength: 12)
                 Rectangle().fill(Ink.border).frame(height: 1.5).padding(.bottom, 10)
                 HStack(spacing: 15) {
-                    Image(systemName: "waveform.path.ecg").foregroundStyle(Ink.mint)
-                    Text(footer).font(.system(size: 24, weight: .medium)).foregroundStyle(Ink.muted)
+                    if showsVideo && canCycle {
+                        HStack(spacing: 12) {
+                            cardArrow(forward: false)
+                            Text(slide.rawValue).font(.system(size: 28, weight: .semibold))
+                                .frame(width: 180)
+                            cardArrow(forward: true)
+                        }.focusSection()
+                    }
+                    if !showsVideo || !canCycle || feed.state != .receiving || !feedIssues.isEmpty {
+                        Image(systemName: "waveform.path.ecg").foregroundStyle(Ink.mint)
+                        Text(footer).font(.system(size: 24, weight: .medium)).foregroundStyle(Ink.muted)
+                            .lineLimit(1)
+                    }
                     Spacer()
                     if !showsVideo {
                         Button { videoMuted.toggle() } label: { VideoMuteLabel(muted: videoMuted) }
@@ -107,6 +127,12 @@ struct Dashboard: View {
         }.background(Ink.background).ignoresSafeArea().preferredColorScheme(.dark)
             .environment(\.timeZone, TimeZone(identifier:"America/New_York")!)
             .environmentObject(speech)
+            .onChange(of: availableSlides) { _, available in
+                if !available.contains(slide) {
+                    slide = .benchmarks
+                    viewGeneration += 1
+                }
+            }
             .onChange(of: feed.state) { _, state in
                 if state == .receiving && !openedLive && feed.snapshot?.session != nil {
                     openedLive = true
@@ -132,11 +158,7 @@ struct Dashboard: View {
                 while !Task.isCancelled {
                     do { try await Task.sleep(for:.seconds(interval)) } catch { return }
                     guard !Task.isCancelled && canRotate else { return }
-                    switch slide {
-                    case .benchmarks: slide = hasSectors ? .sectors : .regime
-                    case .sectors: slide = feed.snapshot?.session == nil ? .benchmarks : .regime
-                    case .regime: slide = .benchmarks
-                    }
+                    cycle(forward: true)
                 }
             }
             .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
@@ -176,7 +198,35 @@ struct Dashboard: View {
     }
     private struct Rotation: Equatable { let enabled:Bool; let interval, generation, feedRevision:Int }
     private var hasSectors: Bool { feed.snapshot?.session?.phase != "closed" && feed.snapshot?.sectors?.contains { $0.changePct != nil && $0.state == "current" } == true }
-    private var canCycle: Bool { hasSectors || (feed.snapshot?.session != nil && feed.snapshot?.benchmarkChart != nil) }
+    private var availableSlides: [Slide] {
+        var slides: [Slide] = [.benchmarks]
+        if hasSectors { slides.append(.sectors) }
+        if feed.snapshot?.session != nil { slides.append(.regime) }
+        return slides
+    }
+    private var canCycle: Bool { availableSlides.count > 1 }
+
+    private func cycle(forward: Bool) {
+        let slides = availableSlides
+        let current = slides.firstIndex(of: slide) ?? 0
+        let step = forward ? 1 : -1
+        slide = slides[(current + step + slides.count) % slides.count]
+    }
+
+    private func cardArrow(forward: Bool) -> some View {
+        Button {
+            cycle(forward: forward)
+            viewGeneration += 1
+        } label: {
+            Image(systemName: forward ? "chevron.right" : "chevron.left")
+                .frame(width: 25)
+        }
+        .buttonStyle(RemoteStyle())
+        .accessibilityLabel(forward ? "Next overview card" : "Previous overview card")
+        .accessibilityValue(slide.rawValue)
+        .accessibilityIdentifier(forward ? "nextOverviewCard" : "previousOverviewCard")
+    }
+
     private var canRotate: Bool {
         screen == .overview && detailSymbol == nil && !hold && !voiceOver && phase == .active &&
         !feed.state.holdsOldValues && canCycle && interval > 0
@@ -192,6 +242,10 @@ struct Dashboard: View {
         switch feed.state { case .receiving: return Ink.mint; case .demo, .retrying: return Ink.amber; default: return Ink.muted }
     }
 
+    private var feedIssues: [String] {
+        feed.snapshot?.sources.filter { !["ok", "closed"].contains($0.value.status) }.keys.sorted() ?? []
+    }
+
     private var footer: String {
         switch feed.state {
         case .demo: return "Sample session  ·  Open Server to connect your live feed"
@@ -200,8 +254,7 @@ struct Dashboard: View {
         case .paused: return "Connection paused"
         case .receiving:
             guard let s = feed.snapshot else { return "Waiting for observations" }
-            let issues = s.sources.filter { !["ok","closed"].contains($0.value.status) }.keys.sorted()
-            if !issues.isEmpty { return "Check feeds in Server  ·  " + issues.map(\.capitalized).joined(separator: ", ") }
+            if !feedIssues.isEmpty { return "Check feeds in Server  ·  " + feedIssues.map(\.capitalized).joined(separator: ", ") }
             return "Alpaca " + s.equityFeed.uppercased() + "  /  Databento " + s.indexDataset
         }
     }

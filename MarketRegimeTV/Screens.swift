@@ -80,6 +80,17 @@ struct ServerScreen: View {
     var showOverview: () -> Void
     @State private var draft = ""
     @State private var validation: String?
+    @State private var rotationDraft = ""
+
+    private func setRotation(_ seconds: Int) {
+        interval = seconds
+        rotationDraft = OverviewRotation.choices.contains(seconds) ? "" : String(seconds)
+    }
+
+    private func applyCustomRotation() {
+        if let seconds = OverviewRotation.seconds(from: rotationDraft) { setRotation(seconds) }
+    }
+
     private static let sourceNames = [
         "alpaca": "Alpaca equities", "alpaca_stream": "Alpaca live trades", "breadth": "Stock breadth", "databento": "Databento indices",
         "charts": "Benchmark charts", "sectors": "Sector ETFs"
@@ -142,9 +153,22 @@ struct ServerScreen: View {
                 Button("Voice alerts") { showVoice = true }.buttonStyle(RemoteStyle())
                 Text("Overview rotation").font(.system(size:26)).foregroundStyle(Ink.muted)
                 ForEach(OverviewRotation.choices, id:\.self) { seconds in
-                    Button("\(seconds)s") { interval = seconds }.buttonStyle(RemoteStyle(selected:interval == seconds))
+                    Button("\(seconds)s") { setRotation(seconds) }.buttonStyle(RemoteStyle(selected:interval == seconds))
                 }
-            }
-        }.onAppear { draft = feed.suggestedAddress }.sheet(isPresented:$showVoice) { VoiceSettings() }
+                TextField("Custom seconds", text: $rotationDraft)
+                    .keyboardType(.numberPad).font(valueFont(27)).frame(width: 260)
+                    .accessibilityLabel("Custom rotation in seconds")
+                    .onSubmit { applyCustomRotation() }
+                Button("Set", action: applyCustomRotation)
+                    .buttonStyle(RemoteStyle(selected: !OverviewRotation.choices.contains(interval) && rotationDraft == String(interval)))
+                    .disabled(OverviewRotation.seconds(from: rotationDraft) == nil)
+                if !rotationDraft.isEmpty && OverviewRotation.seconds(from: rotationDraft) == nil {
+                    Text("Use a positive whole number.").font(.system(size: 22)).foregroundStyle(Ink.amber)
+                }
+            }.frame(maxWidth: .infinity, alignment: .leading).focusSection()
+        }.onAppear {
+            draft = feed.suggestedAddress
+            rotationDraft = OverviewRotation.choices.contains(interval) ? "" : String(interval)
+        }.sheet(isPresented:$showVoice) { VoiceSettings() }
     }
 }
