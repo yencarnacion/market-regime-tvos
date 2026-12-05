@@ -2,6 +2,30 @@ import XCTest
 @testable import MarketRegimeTV
 
 final class MarketRegimeTVTests: XCTestCase {
+    func testOvernightBookUsesActiveFeedAndKeepsFridayClose() throws {
+        let now = try Date("2026-12-07T02:05:00Z", strategy: .iso8601)
+        let start = now.addingTimeInterval(-300)
+        let close = try Date("2026-12-04T21:00:00Z", strategy: .iso8601)
+        var s = MarketSnapshot(version: 1, generatedAt: now, equityFeed: "sip", indexDataset: "",
+                               equities: [], indices: [], breadth: Demo.snapshot.breadth, sources: [:],
+                               session: TradingSession(phase: "overnight", venue: "overnight", feed: "sip",
+                                                       start: start, last_close: close))
+        s.lastSession = SessionReview(date: "2026-12-04", close: close, spy_pct: nil, qqq_pct: nil,
+                                      prices: ["SPY": 100], regime: nil, breadth: nil)
+        let row = Data(#"{"symbol":"SPY","state":"stale","value":99,"as_of":"2026-12-04T22:00:00Z","bid_ask":{"feed":"sip","state":"current","bid":103.1,"ask":103.4,"as_of":"2026-12-07T02:05:00Z"}}"#.utf8)
+        let q = try MarketSnapshot.wireDecoder().decode(Quote.self, from: row)
+        let reading = BenchmarkReading(q, history: nil, snapshot: s, held: false)
+        XCTAssertEqual(reading.price, 100)
+        XCTAssertEqual(reading.note, "Bid 103.10   Ask 103.40  ·  SIP  ·  9:05 PM ET")
+        XCTAssertNil(s.laterQuote(q, close: close))
+        XCTAssertTrue(s.overnightQuote(q, held: true)?.hasPrefix("Held") == true)
+        s.session?.feed = "boats"
+        XCTAssertNil(s.overnightQuote(q, held: false))
+        s.session?.feed = "sip"
+        s.session?.phase = "premarket"
+        XCTAssertNil(s.overnightQuote(q, held: false))
+    }
+
     func testRotationUpgradeChangesTheOldDefaultOnceAndKeepsOtherChoices() throws {
         let suite = "RotationTests-" + UUID().uuidString
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))

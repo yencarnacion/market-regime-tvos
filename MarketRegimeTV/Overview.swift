@@ -52,7 +52,7 @@ struct Overview: View {
                 }.font(valueFont(24)).foregroundStyle(reading.stale ? Ink.muted : movement(reading.percent))
             }
             if let note = reading.note {
-                Text(note).font(valueFont(22)).foregroundStyle(reading.stale ? Ink.amber : Ink.muted).lineLimit(1)
+                Text(note).font(valueFont(22)).foregroundStyle(reading.stale ? Ink.amber : Ink.muted).lineLimit(1).minimumScaleFactor(0.8)
             }
             SessionLine(history: history)
         }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading).modifier(Surface(inset: 14))

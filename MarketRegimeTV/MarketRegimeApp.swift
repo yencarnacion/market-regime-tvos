@@ -255,7 +255,7 @@ struct Dashboard: View {
         case .receiving:
             guard let s = feed.snapshot else { return "Waiting for observations" }
             if !feedIssues.isEmpty { return "Check feeds in Server  ·  " + feedIssues.map(\.capitalized).joined(separator: ", ") }
-            return "Alpaca " + s.equityFeed.uppercased() + "  /  Databento " + s.indexDataset
+            return "Alpaca " + (s.session?.feedLabel ?? s.equityFeed.uppercased()) + "  /  Databento " + s.indexDataset
         }
     }
 }

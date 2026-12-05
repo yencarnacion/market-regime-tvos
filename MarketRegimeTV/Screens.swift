@@ -24,24 +24,32 @@ struct MarketsScreen: View {
                 Text(Format.number(nasdaq?.value)).font(valueFont(40))
                 Text(Format.pct(nasdaq?.changePct)).font(valueFont(29)).foregroundStyle(movement(nasdaq?.changePct))
                 Spacer()
-                Text(Format.stale(nasdaq?.state, nasdaq?.asOf, held: feed.state.holdsOldValues)
+                Text(nasdaq.flatMap { feed.snapshot?.overnightQuote($0, held: feed.state.holdsOldValues) }
+                     ?? Format.stale(nasdaq?.state, nasdaq?.asOf, held: feed.state.holdsOldValues)
                      ?? nasdaq?.asOf.map { Format.clockTime($0) + " ET" } ?? "Waiting for quote")
-                    .font(valueFont(24)).foregroundStyle(Ink.muted)
+                    .font(valueFont(24)).foregroundStyle(Ink.muted).lineLimit(1).minimumScaleFactor(0.8)
             }.modifier(Surface(inset: 16))
             VStack(alignment: .leading, spacing: 0) {
                 HStack(spacing: 18) {
                     label("Instrument").frame(maxWidth: .infinity, alignment: .leading)
-                    label("Level").frame(width: 195, alignment: .trailing)
+                    label(showIndices ? "Level" : "Last price").frame(width: 195, alignment: .trailing)
                     if !showIndices { label("Day change").frame(width: 195, alignment: .trailing) }
-                    label("Observed (ET)").frame(width: 335, alignment: .trailing)
-                    label("State").frame(width: 195, alignment: .trailing)
+                    label(showIndices ? "Observed (ET)" : "Last price (ET)").frame(width: 335, alignment: .trailing)
+                    label(showIndices ? "State" : "Last price state").frame(width: 195, alignment: .trailing)
                 }.padding(.bottom, 16)
                 ForEach(Array(list.dropFirst(current * pageSize).prefix(pageSize))) { q in
                     Rectangle().fill(Ink.border).frame(height: 1)
                     HStack(spacing: 18) {
-                        Text(q.symbol).font(.system(size: 32, weight: .bold)).frame(minWidth: 100, alignment: .leading)
-                        if marketName(q.symbol) != q.symbol {
-                            Text(marketName(q.symbol)).font(.system(size: 26)).foregroundStyle(Ink.muted).lineLimit(1)
+                        VStack(alignment: .leading, spacing: 2) {
+                            HStack {
+                                Text(q.symbol).font(.system(size: 32, weight: .bold)).frame(minWidth: 100, alignment: .leading)
+                                if marketName(q.symbol) != q.symbol {
+                                    Text(marketName(q.symbol)).font(.system(size: 26)).foregroundStyle(Ink.muted).lineLimit(1)
+                                }
+                            }
+                            if let book = feed.snapshot?.overnightQuote(q, held: feed.state.holdsOldValues) {
+                                Text(book).font(valueFont(21)).foregroundStyle(Ink.muted).lineLimit(1).minimumScaleFactor(0.8)
+                            }
                         }
                         Spacer(minLength: 4)
                         Text(Format.number(q.value)).font(valueFont(34)).frame(width: 195, alignment: .trailing)

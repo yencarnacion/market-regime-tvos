@@ -4,6 +4,13 @@ struct TradingSession: Decodable {
     var phase, venue, feed: String
     var trade_date: String?
     var start, end, next_open, last_close: Date?
+    var feedLabel: String {
+        switch feed {
+        case "boats": return "Blue Ocean"
+        case "overnight": return "Indicative"
+        default: return feed.uppercased()
+        }
+    }
     var displayPhase: String {
         ["unknown":"Calendar unavailable","closed":"Market closed","regular":"Regular session","premarket":"Premarket",
          "afterhours":"After hours","overnight":"Overnight"][phase] ?? phase
@@ -57,7 +64,10 @@ struct RegimeBoard: View {
         VStack(alignment:.leading,spacing:16) {
             HStack(alignment:.firstTextBaseline) {
                 Text(s?.displayPhase ?? "Market regime").font(.system(size:48,weight:.bold))
-                if let s { Text(s.feed.uppercased() + (s.phase == "overnight" ? " · " + s.venue : "")).font(valueFont(24)).foregroundStyle(Ink.muted) }
+                if let s {
+                    Text(s.feedLabel + (s.venue == "exchange pause" ? " · exchanges open at 9 PM ET" : ""))
+                        .font(valueFont(24)).foregroundStyle(Ink.muted)
+                }
                 Spacer()
                 if let next=s?.next_open { Text("Next regular open   " + Format.when(next)).font(valueFont(26)) }
             }

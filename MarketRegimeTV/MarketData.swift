@@ -1,5 +1,15 @@
 import Foundation
 
+struct BidAsk: Decodable {
+    let bid, ask: Double
+    let asOf: Date
+    let feed, state: String
+
+    enum CodingKeys: String, CodingKey {
+        case bid, ask, feed, state, asOf = "as_of"
+    }
+}
+
 struct Quote: Decodable, Identifiable {
     let symbol: String
     let value: Double?
@@ -12,11 +22,14 @@ struct Quote: Decodable, Identifiable {
     var phaseChangePct: Double? = nil
     var name: String? = nil
     var vsSPY: Double? = nil
+    var bidAsk: BidAsk? = nil
+    var feed: String? = nil
     var id: String { symbol }
 
     enum CodingKeys: String, CodingKey {
         case symbol, value, state, asOf = "as_of", changePct = "change_pct"
         case phaseChangePct = "phase_change_pct"
+        case feed, bidAsk = "bid_ask"
         case previousClose = "previous_close", name, vsSPY = "vs_spy_pp"
         case change5mPct = "change_5m_pct", change15mPct = "change_15m_pct"
     }
@@ -372,6 +385,21 @@ extension MarketSnapshot {
         guard showsRegularClose, let close = close ?? session?.last_close,
               let quote, let value = quote.value, let at = quote.asOf,
               at > close, at <= generatedAt else { return nil }
+        if let session, session.phase == "overnight" {
+            if let start = session.start, at < start { return nil }
+            if let origin = quote.feed, origin != session.feed { return nil }
+            if session.feed == "overnight" { return "Delayed last " + Format.number(value) + "  ·  " + Format.when(at) }
+        }
         return "Latest " + Format.number(value) + "  ·  " + Format.when(at)
+    }
+
+    func overnightQuote(_ quote: Quote, held: Bool) -> String? {
+        guard let session, session.phase == "overnight", let start = session.start,
+              let book = quote.bidAsk, book.feed == session.feed, book.bid > 0, book.ask >= book.bid,
+              book.asOf >= start, book.asOf <= generatedAt,
+              session.end.map({ book.asOf < $0 }) ?? true else { return nil }
+        let status = held ? "Held · " : book.state == "current" ? "" : "Stale · "
+        return status + "Bid " + Format.number(book.bid) + "   Ask " + Format.number(book.ask)
+            + "  ·  " + session.feedLabel + "  ·  " + Format.time(book.asOf) + " ET"
     }
 }

@@ -118,7 +118,7 @@ struct BenchmarkReading {
             let end = history?.session.end ?? snapshot.session?.last_close
             let close = end.flatMap { snapshot.reportedClose(for: quote, at: $0) }
             price = close ?? history?.session.closingValue
-            let later = snapshot.laterQuote(quote, close: end)
+            let later = snapshot.overnightQuote(quote, held: held) ?? snapshot.laterQuote(quote, close: end)
             if close == nil {
                 let label = price == nil ? "Close unavailable" : "Final minute"
                 note = [label, later].compactMap { $0 }.joined(separator: "  ·  ")
@@ -171,6 +171,10 @@ struct BenchmarkDetail: View {
                     if let note = reading.note ?? quote.asOf.map(Format.when), !snapshot.showsRegularClose || reading.note != nil {
                         Text(note).foregroundStyle(Ink.muted).font(.system(size: 26))
                     }
+                }
+                if snapshot.overnightQuote(quote, held: held) != nil,
+                   let trade = snapshot.laterQuote(quote, close: snapshot.session?.last_close) {
+                    Text(trade).font(valueFont(25)).foregroundStyle(Ink.muted)
                 }
                 Text("Prior session in white  ·  Dotted line at prior close " + Format.number(history?.reference))
                     .font(.system(size: 26)).foregroundStyle(Ink.muted)
