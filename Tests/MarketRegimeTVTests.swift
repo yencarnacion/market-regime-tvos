@@ -446,3 +446,56 @@ final class LiveTapeSoundTests: XCTestCase {
         XCTAssertTrue(sound.playBurst([tick(-1)]))
     }
 }
+
+final class CandleSyncTests: XCTestCase {
+    private let minute: Int64 = 1_800_000_000_000_000_000
+    private func date(_ ns: Int64) -> Date { Date(timeIntervalSince1970: Double(ns) / 1e9) }
+    private func print(_ ns: Int64, _ key: String, _ price: Double, _ size: Int, priceOK: Bool = true) -> TickerFrame.Print {
+        .init(t: date(ns), p: price, s: size, x: "Q", side: 1, basis: nil, seq: nil,
+              priceEligible: priceOK, volumeEligible: true, atNS: ns, tradeKey: key)
+    }
+    private func baseline(through: Int64, keys: [String], volume: Int, close: Double) -> TickerFrame {
+        let t = date(minute), anchor = t.addingTimeInterval(-3600)
+        let bar = TickerFrame.Candle(t: t, o: 100, h: max(100,close), l: min(100,close), c: close, v: volume,
+                                     s9: nil, s20: nil, upper: nil, lower: nil, av: 100, anchor: Int(anchor.timeIntervalSince1970))
+        let seed = CandleSync.Seed(through: through, firstPriceNS: minute, lastPriceNS: through,
+                    keys: keys, eligibleVolume: volume, eligibleCash: Double(volume)*close,
+                    priorAnchorVolume: 100, priorAnchorCash: 10000, open: anchor, close: t.addingTimeInterval(3600), start4: t.addingTimeInterval(-8*3600))
+        return .init(symbol: "XYZ", phase: "regular", feed: "sip", day: "fixture", asOf: date(through), anchor: anchor,
+                     volumeStart: seed.start4, lastAt: date(through), last: close, previousClose: 99, regularClose: nil, low: 99, high: max(100,close),
+                     rangeLast: close, volume: 100+volume, minuteVolume: volume, notice: nil, points: [bar], candleSeed: seed, quote: nil, prints: [])
+    }
+    func testOverlapSameNanosecondAndOddLots() {
+        var sync = CandleSync()
+        let ns = minute + 80
+        let snapshot = baseline(through: ns, keys: ["known"], volume: 10, close: 100)
+        var f = sync.reset(to: snapshot, previous: nil)
+        sync.apply([print(ns,"known",100,10),print(ns,"different",101,3),print(ns+1,"odd",140,4,priceOK:false)], to: &f)
+        XCTAssertEqual(f.points.last?.o,100); XCTAssertEqual(f.points.last?.c,101); XCTAssertEqual(f.points.last?.h,101)
+        XCTAssertEqual(f.last,140); XCTAssertEqual(f.minuteVolume,17); XCTAssertEqual(f.volume,117)
+        f = sync.reset(to:snapshot,previous:f)
+        XCTAssertEqual(f.points.last?.c,101); XCTAssertEqual(f.points.last?.v,17)
+        let captured = baseline(through:ns,keys:["known","different"],volume:13,close:101)
+        f = sync.reset(to:captured,previous:f)
+        XCTAssertEqual(f.minuteVolume,17); XCTAssertEqual(f.volume,117)
+        sync.apply([print(ns+4,"new",105,5),print(ns+3,"late",98,2)],to:&f)
+        XCTAssertEqual(f.points.last?.c,105); XCTAssertEqual(f.points.last?.h,105); XCTAssertEqual(f.points.last?.l,98); XCTAssertEqual(f.minuteVolume,24)
+    }
+
+    func testMinuteStartsWithVolumeOnlyUntilEligibleTrade() {
+        let ns = minute + 60_000_000_000
+        var sync = CandleSync()
+        var f = sync.reset(to:baseline(through:minute+2,keys:["initial"],volume:10,close:100),previous:nil)
+        sync.apply([print(ns,"odd",222,3,priceOK:false)],to:&f)
+        XCTAssertEqual(f.points.count,1); XCTAssertEqual(f.points.last?.c,100); XCTAssertEqual(f.minuteVolume,3)
+        sync.apply([print(ns+1,"first",110,100)],to:&f)
+        XCTAssertEqual(f.points.count,2); XCTAssertEqual(f.points.last?.o,110); XCTAssertEqual(f.points.last?.h,110)
+        XCTAssertEqual(f.points.last?.l,110); XCTAssertEqual(f.points.last?.c,110); XCTAssertEqual(f.points.last?.v,103); XCTAssertEqual(f.volume,213)
+    }
+
+    func testSpreadNeedsBothSidesAndAllowsALockedBook() {
+        func spread(_ b: Double,_ a: Double) -> Double? { ChartQuote(t:.now,bp:b,ap:a,bs:100,as:10).spread }
+        XCTAssertEqual(spread(10,10.02) ?? -1,0.02,accuracy:0.0000001)
+        XCTAssertEqual(spread(10,10),0); XCTAssertNil(spread(10,0)); XCTAssertNil(spread(0,10)); XCTAssertNil(spread(10.02,10))
+    }
+}

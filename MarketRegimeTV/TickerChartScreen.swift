@@ -36,6 +36,7 @@ struct TickerChartScreen<Footer: View>: View {
                 Text(tickerPrice(frame?.last)).font(valueFont(48))
                 Text(Format.pct(frame?.change)).font(valueFont(35)).foregroundStyle(movement(frame?.change))
                 Text("vs previous close").foregroundStyle(Ink.muted)
+                LevelOneHeader(book: model.book)
                 Spacer()
                 if let f = frame, let last = f.lastAt {
                     Text(Format.when(last) + "  ·  " + f.feed.uppercased()).foregroundStyle(Ink.muted)
@@ -60,7 +61,7 @@ struct TickerChartScreen<Footer: View>: View {
                             legend("BB 20, 2", .white, [2, 4])
                             legend("VWAP", StudyColor.vwap, [12, 3, 2, 3])
                         }
-                        CandlePlot(points: f.points, minutes: minutes)
+                        CandlePlot(points: f.points, minutes: minutes, clock: f.asOf, minuteVolume: f.minuteVolume)
                         HStack {
                             Text("VWAP  " + tickerPrice(f.points.last.flatMap { $0.anchor == Int(f.anchor.timeIntervalSince1970) ? $0.av : nil }) + "   ·   " + Format.when(f.anchor))
                             Spacer()
@@ -68,7 +69,7 @@ struct TickerChartScreen<Footer: View>: View {
                         }.foregroundStyle(Ink.muted)
                     }.modifier(Surface(inset: 22)).frame(maxWidth: .infinity)
                     VStack(spacing: 12) {
-                        LiveTapePanel(frame: f, address: address)
+                        LiveTapePanel(frame: f, address: address, receive: model.receive)
                         VStack(spacing: 10) {
                             volumeRow("Volume since 4 AM", count: f.volume, detail: Format.clockDate(f.volumeStart) + " ET")
                             Divider().overlay(Ink.border)
@@ -188,9 +189,58 @@ struct ChartSessionRange: View {
     }
 }
 
+private struct LevelOneHeader: View {
+    @ObservedObject var book: ChartBook
+
+    private func price(_ p: Double) -> String {
+        let subcent = abs((p * 100).rounded() - p * 100) > 0.000001
+        return Format.number(p, subcent ? 4 : 2)
+    }
+
+    private func side(_ priceValue: Double?, _ shares: Int?) -> String {
+        guard let p = priceValue, p > 0 else { return "—" }
+        return price(p) + " × " + (shares.map(Format.count) ?? "—")
+    }
+
+    private func metric(_ title: String, _ value: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(title).font(.system(size: 18, weight: .semibold)).foregroundStyle(Ink.muted)
+            Text(value).font(valueFont(23))
+        }.lineLimit(1).accessibilityElement(children: .combine)
+    }
+
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 5)) { clock in
+            let q = book.quote
+            let held = q.map { clock.date.timeIntervalSince($0.t) > 30 } ?? false
+            HStack(spacing: 16) {
+                metric("Bid × shares", side(q?.bp, q?.bs))
+                metric("Ask × shares", side(q?.ap, q?.as))
+                metric(held ? "Spread · held" : "Spread", q?.spread.map { "$" + price($0) } ?? "—")
+            }
+            .accessibilityHint(q.map { "Quote from " + Format.when($0.t) } ?? "Waiting for a quote")
+        }
+    }
+}
+
+private enum TapePosition: String {
+    case below, bid, mid, ask, above, unknown
+    var style: (label: String, spoken: String, color: Color) {
+        switch self {
+        case .below: return ("<B", "Below bid", Color(red: 242/255, green: 75/255, blue: 216/255))
+        case .bid: return ("B", "At bid", Color(red: 1, green: 77/255, blue: 94/255))
+        case .mid: return ("M", "Between bid and ask", Color(red: 242/255, green: 245/255, blue: 247/255))
+        case .ask: return ("A", "At ask", Color(red: 34/255, green: 212/255, blue: 154/255))
+        case .above: return (">A", "Above ask", Color(red: 1, green: 212/255, blue: 71/255))
+        case .unknown: return ("—", "Quote unavailable", Ink.muted)
+        }
+    }
+}
+
 private struct LiveTapePanel: View {
     let frame: TickerFrame
     let address: String
+    let receive: (LiveTapePacket) -> Void
     @Environment(\.scenePhase) private var phase
     @AppStorage("chartTapeSound") private var sound = true
     @StateObject private var live = LiveTapeFeed()
@@ -215,26 +265,25 @@ private struct LiveTapePanel: View {
                     .buttonStyle(RemoteStyle(selected: sound)).accessibilityLabel(sound ? "Mute tape" : "Enable tape sound")
             }
             HStack { Text("Time ET"); Spacer(); Text("Price").frame(width: 130, alignment: .trailing); Text("Shares").frame(width: 94, alignment: .trailing) }.foregroundStyle(Ink.muted)
-            ForEach(Array(displayed.prefix(8).enumerated()), id: \.offset) { i, print in
-                let fallback = i + 1 < displayed.count ? displayed[i + 1].p : print.p
-                let direction = print.side ?? (print.p > fallback ? 1 : print.p < fallback ? -1 : 0)
+            ForEach(Array(displayed.prefix(8).enumerated()), id: \.offset) { _, print in
+                let position = (TapePosition(rawValue: print.quoteClass ?? "") ?? .unknown).style
                 HStack(spacing: 5) {
-                    Text(Self.clock.string(from: print.t)).foregroundStyle(Ink.paper)
+                    Text(Self.clock.string(from: print.t))
                         .frame(width: 158, alignment: .leading)
                     Spacer(minLength: 0)
-                    Text(print.basis == "ask" ? "A↑" : print.basis == "bid" ? "B↓" : direction > 0 ? "↑" : direction < 0 ? "↓" : "–")
+                    Text(position.label).accessibilityLabel(position.spoken)
                     Text(Format.number(print.p, print.p < 1 ? 4 : 2))
                     Text(Format.count(print.s)).frame(width: 94, alignment: .trailing)
                 }.font(valueFont(24)).lineLimit(1).minimumScaleFactor(0.82)
-                    .foregroundStyle(direction > 0 ? StudyColor.up : direction < 0 ? StudyColor.down : Ink.muted)
+                    .foregroundStyle(position.color)
             }
             if displayed.isEmpty { Text("Waiting for prints").foregroundStyle(Ink.muted) }
             Spacer(minLength: 0)
-            Text(live.status == "Live ticks" ? "Live ticks · A ask / B bid / ↕ tick rule" : live.status)
+            Text(live.status == "Live ticks" ? "Live ticks · A ask / M inside / B bid" : live.status)
                 .font(.system(size: 20)).foregroundStyle(live.status == "Live ticks" ? Ink.mint : Ink.muted)
         }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).modifier(Surface(inset: 20))
         .task(id: TapeRequest(address: address, ticker: frame.symbol, active: phase == .active)) {
-            await live.monitor(address: address, ticker: frame.symbol, active: phase == .active) { sound }
+            await live.monitor(address: address, ticker: frame.symbol, active: phase == .active, audible: { sound }, receive: receive)
         }
     }
 
@@ -244,10 +293,14 @@ private struct LiveTapePanel: View {
 private struct CandlePlot: View {
     let points: [TickerFrame.Candle]
     let minutes: Int
+    let clock: Date
+    let minuteVolume: Int?
 
     var body: some View {
         Canvas { ctx, size in
-            guard let end = points.last?.t else {
+            let currentMinute = Date(timeIntervalSince1970: floor(clock.timeIntervalSince1970 / 60) * 60)
+            let volumeOnly = (minuteVolume ?? 0) > 0 && currentMinute > (points.last?.t ?? .distantPast)
+            guard let end = volumeOnly ? currentMinute : points.last?.t else {
                 ctx.draw(Text("No one-minute bars").foregroundColor(Ink.muted), at: CGPoint(x: size.width/2, y: size.height/2)); return
             }
             let count = min(120, max(2, minutes))
@@ -264,6 +317,7 @@ private struct CandlePlot: View {
                 lo = min(lo, [b.l,b.lower,b.av,b.s9,b.s20].compactMap { $0 }.min() ?? b.l)
                 hi = max(hi, [b.h,b.upper,b.av,b.s9,b.s20].compactMap { $0 }.max() ?? b.h)
             }
+            if bars.isEmpty { lo = points.last?.c ?? 0; hi = lo }
             let pad = max((hi-lo)*0.055, max(hi*0.000015, 0.0001))
             lo -= pad; hi += pad
             func x(_ t: Date) -> Double { step * (t.timeIntervalSince(start)/60 + 0.5) }
@@ -275,13 +329,17 @@ private struct CandlePlot: View {
             func caption(_ value: String, _ point: CGPoint, _ anchor: UnitPoint = .leading) {
                 ctx.draw(Text(value).font(.system(size: 19).monospacedDigit()).foregroundColor(Ink.muted), at: point, anchor: anchor)
             }
-            for i in 0...3 {
+            if bars.isEmpty {
+                ctx.draw(Text("Waiting for a price-eligible trade").foregroundColor(Ink.muted),
+                         at: CGPoint(x: width/2, y: (top+priceBottom)/2))
+            }
+            for i in 0...3 where !bars.isEmpty {
                 let value = lo + Double(i)*(hi-lo)/3
                 let yy = y(value)
                 segment(CGPoint(x: 0,y: yy), CGPoint(x: width,y: yy), Ink.border, 1)
                 caption(Format.number(value, hi < 1 ? 4 : 2), CGPoint(x: width+7,y: yy))
             }
-            let peak = max(1,bars.map(\.v).max() ?? 0)
+            let peak = max(1, bars.map(\.v).max() ?? 0, volumeOnly ? minuteVolume ?? 0 : 0)
             caption(Double(peak).formatted(.number.notation(.compactName)), CGPoint(x: width+7,y: volumeTop+7))
             caption("0", CGPoint(x: width+7,y: bottom-8))
             for b in bars {
@@ -292,6 +350,10 @@ private struct CandlePlot: View {
                 ctx.stroke(Path(body), with: .color(tint), lineWidth: 1.7)
                 let vh = max(1,(bottom-volumeTop)*Double(b.v)/Double(peak))
                 ctx.fill(Path(CGRect(x: xx-step*0.34,y: bottom-vh,width: max(2,step*0.68),height: vh)), with: .color(tint.opacity(0.78)))
+            }
+            if volumeOnly, let volume = minuteVolume {
+                let vh = max(1,(bottom-volumeTop)*Double(volume)/Double(peak))
+                ctx.fill(Path(CGRect(x: x(currentMinute)-step*0.34, y: bottom-vh, width: max(2,step*0.68), height: vh)), with: .color(Ink.muted))
             }
             func line(_ field: KeyPath<TickerFrame.Candle,Double?>, _ color: Color, _ dash: [CGFloat], _ weight: CGFloat, anchored: Bool = false) {
                 var path = Path(); var previous: TickerFrame.Candle?
@@ -312,7 +374,7 @@ private struct CandlePlot: View {
                 caption(Format.time(time),CGPoint(x: x(time),y: bottom+16),i==0 ? .leading : i==3 ? .trailing : .center)
             }
         }.accessibilityIdentifier("tickerCandlePlot").accessibilityLabel("One-minute price and volume chart").accessibilityValue(points.last.map {
-            "Close " + Format.number($0.c) + ", SMA nine " + Format.number($0.s9) + ", SMA twenty " + Format.number($0.s20) + ", VWAP " + Format.number($0.av) + ", upper band " + Format.number($0.upper) + ", lower band " + Format.number($0.lower)
+            "Close " + tickerPrice($0.c) + ", high " + tickerPrice($0.h) + ", low " + tickerPrice($0.l) + ", volume " + Format.count($0.v) + ", SMA nine " + Format.number($0.s9) + ", SMA twenty " + Format.number($0.s20) + ", VWAP " + Format.number($0.av) + ", upper band " + Format.number($0.upper) + ", lower band " + Format.number($0.lower)
         } ?? "No bars")
     }
 }

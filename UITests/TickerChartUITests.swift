@@ -42,7 +42,14 @@ final class TickerChartUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Time & Sales"].waitForExistence(timeout: 10))
         XCTAssertTrue(app.staticTexts["11:29:59.178"].waitForExistence(timeout: 4))
         XCTAssertTrue(app.staticTexts["11:29:59.123"].exists)
-        XCTAssertTrue(app.staticTexts["A↑"].exists && app.staticTexts["B↓"].exists)
+        for label in ["Below bid","At bid","Between bid and ask","At ask","Above ask"] {
+            XCTAssertTrue(app.staticTexts[label].exists, label)
+        }
+        XCTAssertTrue(app.staticTexts["33,317"].exists)
+        let ask = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@ AND label CONTAINS %@", "Ask × shares", "720.01 × 45")).firstMatch
+        XCTAssertTrue(ask.waitForExistence(timeout: 4))
+        let spread = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@ AND label CONTAINS %@", "Spread", "$0.02")).firstMatch
+        XCTAssertTrue(spread.exists)
         let sinceOpen = app.staticTexts["Volume since 4 AM"]
         let currentMinute = app.staticTexts["Current minute volume"]
         let plot = app.descendants(matching: .any)["tickerCandlePlot"].firstMatch
@@ -52,6 +59,7 @@ final class TickerChartUITests: XCTestCase {
         XCTAssertGreaterThan(currentMinute.frame.minY, sinceOpen.frame.maxY)
         XCTAssertGreaterThan(sinceOpen.frame.minX, plot.frame.maxX)
         XCTAssertGreaterThan(plot.frame.maxY, sinceOpen.frame.minY)
+        XCTAssertTrue((plot.value as? String)?.contains("Close 720.00") == true)
         XCTAssertGreaterThan(plot.frame.height, app.frame.height * 0.40)
         XCTAssertLessThan(range.frame.maxX, sinceOpen.frame.minX)
         XCTAssertGreaterThan(range.frame.minY, currentMinute.frame.maxY)
@@ -100,7 +108,7 @@ final class TickerChartUITests: XCTestCase {
         remote.press(.select)
         XCTAssertTrue(app.staticTexts["Time & Sales"].waitForExistence(timeout: 18))
         XCTAssertTrue(app.staticTexts["Current minute volume"].exists)
-        XCTAssertTrue(app.staticTexts["Live ticks · A ask / B bid / ↕ tick rule"].waitForExistence(timeout: 15))
+        XCTAssertTrue(app.staticTexts["Live ticks · A ask / M inside / B bid"].waitForExistence(timeout: 15))
         let gone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: app.staticTexts["Time & Sales"])
         gone.isInverted = true
         wait(for: [gone], timeout: 4)
@@ -121,9 +129,24 @@ final class TickerChartUITests: XCTestCase {
         let magic = key.trimmingCharacters(in: .whitespaces) + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
         let accept = Data(Insecure.SHA1.hash(data: Data(magic.utf8))).base64EncodedString()
         var reply = Data("HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: \(accept)\r\n\r\n".utf8)
-        let body = Data(#"{"symbol":"SPY","state":"live","prints":[{"t":"2026-12-07T16:29:59.123Z","p":721.10,"s":102,"x":"Q","basis":"ask","side":1,"seq":1},{"t":"2026-12-07T16:29:59.178Z","p":721.09,"s":33,"x":"N","basis":"bid","side":-1,"seq":2}]}"#.utf8)
-        reply.append(contentsOf: [0x81,126,UInt8(body.count >> 8), UInt8(body.count & 255)])
-        reply.append(body)
+        let second = Int64(1796660999) // 2026-12-07 11:29:59 ET
+        let millis = [123, 178, 209, 240, 275]
+        let classes = ["above","below","ask","bid","mid"]
+        let prices = [720.04,719.96,720.02,719.98,720.0]
+        let sizes = [100,70,50,5,2]
+        func appendFrame(_ payload: [String: Any]) {
+            let body = try! JSONSerialization.data(withJSONObject: payload)
+            if body.count < 126 { reply.append(contentsOf: [0x81, UInt8(body.count)]) }
+            else { reply.append(contentsOf: [0x81,126,UInt8(body.count >> 8), UInt8(body.count & 255)]) }
+            reply.append(body)
+        }
+        let events: [[String:Any]] = millis.indices.map { i in
+            ["t":"2026-12-07T16:29:59.\(millis[i])Z","atNS":second*1_000_000_000 + Int64(millis[i])*1_000_000,
+             "p":prices[i],"s":sizes[i],"x":"Q","quoteClass":classes[i],"side":i % 2 == 0 ? 1 : -1,"seq":i+1,
+             "tradeKey":"Q/\(i)","priceEligible":i != 3,"volumeEligible":true]
+        }
+        appendFrame(["symbol":"SPY","state":"live","prints":events])
+        appendFrame(["symbol":"SPY","state":"live","quote":["t":"2026-12-07T16:29:59.5Z","bp":719.99,"bs":300,"ap":720.01,"as":45]])
         peer.send(content: reply, completion: .contentProcessed { _ in
             peer.receive(minimumIncompleteLength: 1, maximumLength: 4096) { _,_,_,_ in peer.cancel() }
         })
@@ -140,6 +163,10 @@ final class TickerChartUITests: XCTestCase {
         let prints: [[String: Any]] = (0..<13).map { i in
             ["t":format.string(from: start.addingTimeInterval(7199-Double(i))), "p":720+sin(Double(i)), "s":100+i*2, "x":"Q"]
         }
-        return try JSONSerialization.data(withJSONObject: ["symbol":"SPY","day":"2026-12-07","phase":"regular","feed":"sip","asOf":now,"lastAt":now,"anchor":format.string(from:start),"volumeStart":"2026-12-07T09:00:00Z","previousClose":717,"last":720,"volume":21009002,"minuteVolume":33090,"rangeLast":720,"low":715,"high":721,"points":points,"prints":prints] as [String:Any])
+        let seed: [String:Any] = ["through":Int64(start.addingTimeInterval(7199).timeIntervalSince1970)*1_000_000_000,"keys":["Q/old"],
+            "firstPriceNS":Int64(start.addingTimeInterval(7140).timeIntervalSince1970)*1_000_000_000,"lastPriceNS":Int64(start.addingTimeInterval(7199).timeIntervalSince1970)*1_000_000_000,
+            "eligibleVolume":33090,"eligibleCash":23824800.0,"priorAnchorVolume":1_000_000,"priorAnchorCash":718_230_000.0,
+            "start4":"2026-12-07T09:00:00Z","open":format.string(from:start),"close":"2026-12-07T21:00:00Z"]
+        return try JSONSerialization.data(withJSONObject: ["candleSeed":seed,"symbol":"SPY","day":"2026-12-07","phase":"regular","feed":"sip","asOf":now,"lastAt":now,"anchor":format.string(from:start),"volumeStart":"2026-12-07T09:00:00Z","previousClose":717,"last":720,"volume":21009002,"minuteVolume":33090,"rangeLast":720,"low":715,"high":721,"points":points,"prints":prints] as [String:Any])
     }
 }
