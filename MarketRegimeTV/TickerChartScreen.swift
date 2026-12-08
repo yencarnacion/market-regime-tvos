@@ -5,6 +5,8 @@ private func tickerPrice(_ value: Double?) -> String {
 }
 
 enum StudyColor {
+    static let bullWick = Color(red: 1, green: 0.95, blue: 0.23)
+    static let bearWick = Color(red: 0.72, green: 0.48, blue: 1)
     static let fast = Color(red: 1, green: 0.42, blue: 0.44)
     static let slow = Color(red: 0.35, green: 0.70, blue: 1)
     static let vwap = Color(red: 1, green: 0.86, blue: 0.25)
@@ -61,15 +63,18 @@ struct TickerChartScreen<Footer: View>: View {
                             legend("BB 20, 2", .white, [2, 4])
                             legend("VWAP", StudyColor.vwap, [12, 3, 2, 3])
                         }
-                        CandlePlot(points: f.points, minutes: minutes, clock: f.asOf, minuteVolume: f.minuteVolume)
+                        CandlePlot(points: f.points, wicks: model.wicks, minutes: minutes, clock: f.asOf, minuteVolume: f.minuteVolume)
                         HStack {
                             Text("VWAP  " + tickerPrice(f.points.last.flatMap { $0.anchor == Int(f.anchor.timeIntervalSince1970) ? $0.av : nil }) + "   ·   " + Format.when(f.anchor))
+                            Spacer()
+                            Text("⊕ Bull wick").foregroundStyle(StudyColor.bullWick)
+                            Text("◇− Bear wick").foregroundStyle(StudyColor.bearWick)
                             Spacer()
                             Text("↑ Hollow up   ↓ Filled down")
                         }.foregroundStyle(Ink.muted)
                     }.modifier(Surface(inset: 22)).frame(maxWidth: .infinity)
                     VStack(spacing: 12) {
-                        LiveTapePanel(frame: f, address: address, receive: model.receive)
+                        LiveTapePanel(frame: f, address: address, receive: model.receive, sound: model.sound)
                         VStack(spacing: 10) {
                             volumeRow("Volume since 4 AM", count: f.volume, detail: Format.clockDate(f.volumeStart) + " ET")
                             Divider().overlay(Ink.border)
@@ -242,7 +247,7 @@ private struct LiveTapePanel: View {
     let address: String
     let receive: (LiveTapePacket) -> Void
     @Environment(\.scenePhase) private var phase
-    @AppStorage("chartTapeSound") private var sound = true
+    @ObservedObject var sound: PrintSound
     @StateObject private var live = LiveTapeFeed()
     private static let clock: DateFormatter = {
         let f = DateFormatter(); f.locale = Format.locale
@@ -261,8 +266,12 @@ private struct LiveTapePanel: View {
             HStack {
                 Text("Time & Sales").font(.system(size: 31, weight: .bold))
                 Spacer()
-                Button { sound.toggle() } label: { Image(systemName: sound ? "speaker.wave.2.fill" : "speaker.slash.fill") }
-                    .buttonStyle(RemoteStyle(selected: sound)).accessibilityLabel(sound ? "Mute tape" : "Enable tape sound")
+                Button(action: sound.toggle) {
+                    Label(sound.isEnabled ? "On" : "Muted",
+                          systemImage: sound.isEnabled ? "speaker.wave.2.fill" : "speaker.slash.fill")
+                }
+                .buttonStyle(RemoteStyle(selected: sound.isEnabled))
+                .accessibilityLabel(sound.isEnabled ? "Mute tape" : "Enable tape sound")
             }
             HStack { Text("Time ET"); Spacer(); Text("Price").frame(width: 130, alignment: .trailing); Text("Shares").frame(width: 94, alignment: .trailing) }.foregroundStyle(Ink.muted)
             ForEach(Array(displayed.prefix(8).enumerated()), id: \.offset) { _, print in
@@ -283,7 +292,7 @@ private struct LiveTapePanel: View {
                 .font(.system(size: 20)).foregroundStyle(live.status == "Live ticks" ? Ink.mint : Ink.muted)
         }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).modifier(Surface(inset: 20))
         .task(id: TapeRequest(address: address, ticker: frame.symbol, active: phase == .active)) {
-            await live.monitor(address: address, ticker: frame.symbol, active: phase == .active, audible: { sound }, receive: receive)
+            await live.monitor(address: address, ticker: frame.symbol, active: phase == .active, sound: sound, receive: receive)
         }
     }
 
@@ -292,9 +301,25 @@ private struct LiveTapePanel: View {
 
 private struct CandlePlot: View {
     let points: [TickerFrame.Candle]
+    let wicks: [Int64: ImbalanceWick]
     let minutes: Int
     let clock: Date
     let minuteVolume: Int?
+
+    private var latestWickDescription: String {
+        let end = max(points.last?.t ?? clock, (minuteVolume ?? 0) > 0 ? clock : .distantPast)
+        let first = Int64(end.timeIntervalSince1970) / 60 * 60 - Int64(minutes - 1) * 60
+        for bar in points.reversed() {
+            let minute = Int64(bar.t.timeIntervalSince1970)
+            if minute < first { break }
+            if let wick = wicks[minute] {
+                let direction = wick.bullish ? "Bullish" : "Bearish"
+                return ", " + direction + " imbalance wick at " + Format.time(bar.t) + ", open " + tickerPrice(wick.open)
+                    + ", extreme " + tickerPrice(wick.extreme)
+            }
+        }
+        return ""
+    }
 
     var body: some View {
         Canvas { ctx, size in
@@ -316,6 +341,10 @@ private struct CandlePlot: View {
             for b in bars {
                 lo = min(lo, [b.l,b.lower,b.av,b.s9,b.s20].compactMap { $0 }.min() ?? b.l)
                 hi = max(hi, [b.h,b.upper,b.av,b.s9,b.s20].compactMap { $0 }.max() ?? b.h)
+                if let wick = wicks[Int64(b.t.timeIntervalSince1970)] {
+                    lo = min(lo, wick.open, wick.extreme)
+                    hi = max(hi, wick.open, wick.extreme)
+                }
             }
             if bars.isEmpty { lo = points.last?.c ?? 0; hi = lo }
             let pad = max((hi-lo)*0.055, max(hi*0.000015, 0.0001))
@@ -369,12 +398,41 @@ private struct CandlePlot: View {
             line(\.upper,.white.opacity(0.85),[2,4],1.8); line(\.lower,.white.opacity(0.85),[2,4],1.8)
             line(\.s9,StudyColor.fast,[],2.5); line(\.s20,StudyColor.slow,[8,4],2.5)
             line(\.av,StudyColor.vwap,[12,3,2,3],2.5,anchored: true)
+            for b in bars {
+                guard let wick = wicks[Int64(b.t.timeIntervalSince1970)] else { continue }
+                let xx = x(b.t)
+                let color = wick.bullish ? StudyColor.bullWick : StudyColor.bearWick
+                var shaft = Path()
+                shaft.move(to: CGPoint(x: xx, y: y(wick.open)))
+                shaft.addLine(to: CGPoint(x: xx, y: y(wick.extreme)))
+                ctx.stroke(shaft, with: .color(Ink.background), style: StrokeStyle(lineWidth: 9, lineCap: .round))
+                ctx.stroke(shaft, with: .color(color), style: StrokeStyle(lineWidth: 5.5, lineCap: .round))
+
+                let cy = wick.bullish ? y(min(b.l, wick.extreme)) + 15 : y(max(b.h, wick.extreme)) - 15
+                let center = CGPoint(x: min(width - 9, max(9, xx)), y: min(priceBottom - 9, max(top + 9, cy)))
+                let badge = CGRect(x: center.x - 8, y: center.y - 8, width: 16, height: 16)
+                var shape = Path()
+                if wick.bullish { shape.addEllipse(in: badge) }
+                else {
+                    shape.move(to: CGPoint(x: center.x, y: badge.minY))
+                    shape.addLine(to: CGPoint(x: badge.maxX, y: center.y))
+                    shape.addLine(to: CGPoint(x: center.x, y: badge.maxY))
+                    shape.addLine(to: CGPoint(x: badge.minX, y: center.y))
+                    shape.closeSubpath()
+                }
+                ctx.fill(shape, with: .color(color))
+                ctx.stroke(shape, with: .color(Ink.background), lineWidth: 1.5)
+                segment(CGPoint(x: center.x - 4, y: center.y), CGPoint(x: center.x + 4, y: center.y), Ink.background, 2)
+                if wick.bullish {
+                    segment(CGPoint(x: center.x, y: center.y - 4), CGPoint(x: center.x, y: center.y + 4), Ink.background, 2)
+                }
+            }
             for i in 0...3 {
                 let time = start.addingTimeInterval(60 * Double((count-1)*i/3))
                 caption(Format.time(time),CGPoint(x: x(time),y: bottom+16),i==0 ? .leading : i==3 ? .trailing : .center)
             }
         }.accessibilityIdentifier("tickerCandlePlot").accessibilityLabel("One-minute price and volume chart").accessibilityValue(points.last.map {
-            "Close " + tickerPrice($0.c) + ", high " + tickerPrice($0.h) + ", low " + tickerPrice($0.l) + ", volume " + Format.count($0.v) + ", SMA nine " + Format.number($0.s9) + ", SMA twenty " + Format.number($0.s20) + ", VWAP " + Format.number($0.av) + ", upper band " + Format.number($0.upper) + ", lower band " + Format.number($0.lower)
+            "Close " + tickerPrice($0.c) + ", high " + tickerPrice($0.h) + ", low " + tickerPrice($0.l) + ", volume " + Format.count($0.v) + ", SMA nine " + Format.number($0.s9) + ", SMA twenty " + Format.number($0.s20) + ", VWAP " + Format.number($0.av) + ", upper band " + Format.number($0.upper) + ", lower band " + Format.number($0.lower) + latestWickDescription
         } ?? "No bars")
     }
 }

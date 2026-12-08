@@ -12,6 +12,8 @@
 		0DCB1B474797B5F076FC05E6 /* KSPlayer in Frameworks */ = {isa = PBXBuildFile; productRef = 18EEC629E63AF46825F32558 /* KSPlayer */; };
 		149B11FDCC5CFDE54E665081 /* TickerChartScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 594B0D483F1721C2A5985090 /* TickerChartScreen.swift */; };
 		24B69FC11B29CF95F688165E /* Sectors.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4EF19036499BBF505F984930 /* Sectors.swift */; };
+		2F6896D0813F9BC0AACEFD0D /* ImbalanceWickTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0B3B69FD98B96AF096BA4F2 /* ImbalanceWickTests.swift */; };
+		38E2A0309C8D898FA9C07009 /* WickRingBull.wav in Resources */ = {isa = PBXBuildFile; fileRef = F561F8204FBAD9071A98F113 /* WickRingBull.wav */; };
 		3AF4168E9AD90F9B55B1EF7B /* Screens.swift in Sources */ = {isa = PBXBuildFile; fileRef = A432B1419D44E3C36D9A9B5A /* Screens.swift */; };
 		4A4A7C401113CBC8C735D1B3 /* MarketAlertCue.swift in Sources */ = {isa = PBXBuildFile; fileRef = 17B232A6870343CF2A373A13 /* MarketAlertCue.swift */; };
 		4BFCCBDA8D166F8B750064D7 /* Overview.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9638C1E2F46F26D0A54C9115 /* Overview.swift */; };
@@ -23,9 +25,11 @@
 		A5808CC6C917DED39819B251 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = FD828BC8629557071BDCBFF5 /* Assets.xcassets */; };
 		ACD587A68F57EB626FE4AE25 /* MarketData.swift in Sources */ = {isa = PBXBuildFile; fileRef = C7BEADCEB8B803414E463947 /* MarketData.swift */; };
 		AF6D72EBC271E9ABAC7E3E1F /* BreadthHistory.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5BC8196D15B2A2E194FD639C /* BreadthHistory.swift */; };
+		C861D6B6D66BC008EEDD837F /* WickRingBear.wav in Resources */ = {isa = PBXBuildFile; fileRef = 2C8926FC9F69CC3A6CD59FE7 /* WickRingBear.wav */; };
 		CD4C4DAD47900255B0E908F7 /* RegimeSpeech.swift in Sources */ = {isa = PBXBuildFile; fileRef = 87050D67A30DE1736784A8F7 /* RegimeSpeech.swift */; };
 		CFD68FE50FE1BB58BB18AD8A /* TickerChartUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EAE37C4A0884619A8D6D45FB /* TickerChartUITests.swift */; };
 		D45B553B04ED8E56CAA42B53 /* MarketRegimeApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 65BD502BDD6FB5AD73DA2E39 /* MarketRegimeApp.swift */; };
+		E1B470E5AD2BAE4F6FEB748D /* ImbalanceWick.swift in Sources */ = {isa = PBXBuildFile; fileRef = 65E20BDE3FB9812F5DF9C1B0 /* ImbalanceWick.swift */; };
 		E361E691B325C21AA3A3169C /* SessionCharts.swift in Sources */ = {isa = PBXBuildFile; fileRef = 08F62531D828788527DBDA21 /* SessionCharts.swift */; };
 		F8B9C2A51940BBB303191370 /* LiveVideo.swift in Sources */ = {isa = PBXBuildFile; fileRef = 448351A2F6C92FD93613A288 /* LiveVideo.swift */; };
 /* End PBXBuildFile section */
@@ -50,6 +54,7 @@
 /* Begin PBXFileReference section */
 		08F62531D828788527DBDA21 /* SessionCharts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SessionCharts.swift; sourceTree = "<group>"; };
 		17B232A6870343CF2A373A13 /* MarketAlertCue.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MarketAlertCue.swift; sourceTree = "<group>"; };
+		2C8926FC9F69CC3A6CD59FE7 /* WickRingBear.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = WickRingBear.wav; sourceTree = "<group>"; };
 		3F26A7804D97608240CE5766 /* MarketRegimeTV.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = MarketRegimeTV.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		448351A2F6C92FD93613A288 /* LiveVideo.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveVideo.swift; sourceTree = "<group>"; };
 		49E46FF71240B86BEC1CF7FF /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
@@ -59,6 +64,7 @@
 		5BC8196D15B2A2E194FD639C /* BreadthHistory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BreadthHistory.swift; sourceTree = "<group>"; };
 		5D6CE10DB189D4A50C13F718 /* RemoteNavigationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RemoteNavigationTests.swift; sourceTree = "<group>"; };
 		65BD502BDD6FB5AD73DA2E39 /* MarketRegimeApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MarketRegimeApp.swift; sourceTree = "<group>"; };
+		65E20BDE3FB9812F5DF9C1B0 /* ImbalanceWick.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImbalanceWick.swift; sourceTree = "<group>"; };
 		74BF4902D7C33F94C0DD900B /* Regime.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Regime.swift; sourceTree = "<group>"; };
 		82752DFBA729C53D97C9329B /* MarketRegimeTVUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = MarketRegimeTVUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		87050D67A30DE1736784A8F7 /* RegimeSpeech.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RegimeSpeech.swift; sourceTree = "<group>"; };
@@ -66,11 +72,13 @@
 		996B11E6DC4CC8B0D727FCE6 /* Style.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Style.swift; sourceTree = "<group>"; };
 		A432B1419D44E3C36D9A9B5A /* Screens.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Screens.swift; sourceTree = "<group>"; };
 		BA04B7A533B00F8345378CE7 /* Demo.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Demo.swift; sourceTree = "<group>"; };
+		C0B3B69FD98B96AF096BA4F2 /* ImbalanceWickTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImbalanceWickTests.swift; sourceTree = "<group>"; };
 		C7BEADCEB8B803414E463947 /* MarketData.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MarketData.swift; sourceTree = "<group>"; };
 		D6B81D3C923D620327807526 /* MarketRegimeTVTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MarketRegimeTVTests.swift; sourceTree = "<group>"; };
 		D89910A1BBC89F93F0752CC2 /* MarketFeed.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MarketFeed.swift; sourceTree = "<group>"; };
 		EAE37C4A0884619A8D6D45FB /* TickerChartUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TickerChartUITests.swift; sourceTree = "<group>"; };
 		EE079554F7A3C521EE465B76 /* ChartFeed.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChartFeed.swift; sourceTree = "<group>"; };
+		F561F8204FBAD9071A98F113 /* WickRingBull.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = WickRingBull.wav; sourceTree = "<group>"; };
 		FD828BC8629557071BDCBFF5 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -98,6 +106,7 @@
 		15DD1716AF1EA5753C417DA0 /* Tests */ = {
 			isa = PBXGroup;
 			children = (
+				C0B3B69FD98B96AF096BA4F2 /* ImbalanceWickTests.swift */,
 				D6B81D3C923D620327807526 /* MarketRegimeTVTests.swift */,
 			);
 			path = Tests;
@@ -130,6 +139,7 @@
 				5BC8196D15B2A2E194FD639C /* BreadthHistory.swift */,
 				EE079554F7A3C521EE465B76 /* ChartFeed.swift */,
 				BA04B7A533B00F8345378CE7 /* Demo.swift */,
+				65E20BDE3FB9812F5DF9C1B0 /* ImbalanceWick.swift */,
 				49E46FF71240B86BEC1CF7FF /* Info.plist */,
 				448351A2F6C92FD93613A288 /* LiveVideo.swift */,
 				17B232A6870343CF2A373A13 /* MarketAlertCue.swift */,
@@ -144,6 +154,8 @@
 				08F62531D828788527DBDA21 /* SessionCharts.swift */,
 				996B11E6DC4CC8B0D727FCE6 /* Style.swift */,
 				594B0D483F1721C2A5985090 /* TickerChartScreen.swift */,
+				2C8926FC9F69CC3A6CD59FE7 /* WickRingBear.wav */,
+				F561F8204FBAD9071A98F113 /* WickRingBull.wav */,
 			);
 			path = MarketRegimeTV;
 			sourceTree = "<group>";
@@ -261,6 +273,8 @@
 			buildActionMask = 2147483647;
 			files = (
 				A5808CC6C917DED39819B251 /* Assets.xcassets in Resources */,
+				C861D6B6D66BC008EEDD837F /* WickRingBear.wav in Resources */,
+				38E2A0309C8D898FA9C07009 /* WickRingBull.wav in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -280,6 +294,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				2F6896D0813F9BC0AACEFD0D /* ImbalanceWickTests.swift in Sources */,
 				031D177F119AE6B1B451DC91 /* MarketRegimeTVTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -291,6 +306,7 @@
 				AF6D72EBC271E9ABAC7E3E1F /* BreadthHistory.swift in Sources */,
 				9DF9870D8D16EBA71D180C67 /* ChartFeed.swift in Sources */,
 				658A420AE64C6D2225BE6621 /* Demo.swift in Sources */,
+				E1B470E5AD2BAE4F6FEB748D /* ImbalanceWick.swift in Sources */,
 				F8B9C2A51940BBB303191370 /* LiveVideo.swift in Sources */,
 				4A4A7C401113CBC8C735D1B3 /* MarketAlertCue.swift in Sources */,
 				ACD587A68F57EB626FE4AE25 /* MarketData.swift in Sources */,

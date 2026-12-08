@@ -163,10 +163,11 @@ final class RemoteNavigationTests: XCTestCase {
         func focusVideoMute() -> XCUIElement {
             let button = app.buttons["videoMute"]
             XCTAssertTrue(button.waitForExistence(timeout: 8))
-            // Move across the navigation row above the video, then into its header.
-            for _ in 0..<3 { remote.press(.right) }
-            remote.press(.down)
-            XCTAssertTrue(button.hasFocus)
+            // Approach the right-hand video panel from the rightmost navigation tab.
+            let chart = app.buttons["Chart"]
+            for _ in 0..<8 where !chart.hasFocus { remote.press(.right) }
+            XCTAssertTrue(chart.hasFocus)
+            focus(button, in: app)
             return button
         }
 

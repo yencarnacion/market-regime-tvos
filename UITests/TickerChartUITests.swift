@@ -10,12 +10,16 @@ final class TickerChartUITests: XCTestCase {
         let queue = DispatchQueue(label: "Chart UI test server")
         let ready = expectation(description: "Fixture listening")
         server.stateUpdateHandler = { if case .ready = $0 { ready.fulfill() } }
+        // Access the connection only on the fixture's serial queue.
+        final class TapeConnection { var peer: NWConnection? }
+        let tape = TapeConnection()
         let sample = try fixture()
         server.newConnectionHandler = { peer in
             peer.start(queue: queue)
             peer.receive(minimumIncompleteLength: 1, maximumLength: 8192) { raw, _, _, _ in
                 let path = String(decoding: raw ?? Data(), as: UTF8.self)
                 if path.contains("view=chart-tape") {
+                    tape.peer = peer
                     Self.sendTapeFixture(request: path, peer: peer)
                     return
                 }
@@ -64,6 +68,9 @@ final class TickerChartUITests: XCTestCase {
         XCTAssertLessThan(range.frame.maxX, sinceOpen.frame.minX)
         XCTAssertGreaterThan(range.frame.minY, currentMinute.frame.maxY)
         XCTAssertTrue(range.label.contains("Prior close") && range.label.contains("+0.42%"))
+        let videoMute = app.buttons["videoMute"]
+        XCTAssertTrue(videoMute.exists)
+        let initialVideoAction = videoMute.label
         let initiallyOn = app.buttons["Mute tape"].exists
         let sound = app.buttons[initiallyOn ? "Mute tape" : "Enable tape sound"]
         for _ in 0..<3 where !sound.hasFocus { remote.press(.down) }
@@ -71,6 +78,7 @@ final class TickerChartUITests: XCTestCase {
         XCTAssertTrue(sound.hasFocus)
         remote.press(.select)
         XCTAssertTrue(app.buttons[initiallyOn ? "Enable tape sound" : "Mute tape"].waitForExistence(timeout: 3))
+        XCTAssertEqual(videoMute.label, initialVideoAction)
         remote.press(.select)
         XCTAssertTrue(sound.waitForExistence(timeout: 3))
         let windows = [30, 60, 120]
@@ -87,6 +95,27 @@ final class TickerChartUITests: XCTestCase {
                 shot.name = "30 minute chart at 1080p"; shot.lifetime = .keepAlways; add(shot)
             }
         }
+        // Two complete opening sequences on the socket used by the mute test.
+        // Future market timestamps keep the fixture independent of the wall-clock minute.
+        queue.async {
+            let minute = Int64(Date().timeIntervalSince1970 / 60 + 1) * 60
+            let prices = [719.0, 720.0, 720.0, 719.90, 720.03, 720.01, 719.0, 719.0, 719.08, 719.0]
+            let offsets: [Int64] = [0, 59, 60, 61, 62, 120, 179, 180, 181, 182]
+            let format = ISO8601DateFormatter()
+            let ticks: [[String: Any]] = prices.indices.map { i in
+                let second = minute + offsets[i]
+                return ["p": prices[i], "s": 100, "seq": i + 6, "x": "Q", "tradeKey": "wick/\(i)",
+                        "priceEligible": true, "volumeEligible": true, "atNS": second * 1_000_000_000,
+                        "t": format.string(from: Date(timeIntervalSince1970: Double(second)))]
+            }
+            let packet = Self.wireFrame(["symbol": "SPY", "state": "live", "prints": ticks])
+            tape.peer?.send(content: packet, completion: .contentProcessed { _ in })
+        }
+        let marked = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value CONTAINS %@", "Bearish imbalance wick"), object: plot)
+        XCTAssertEqual(XCTWaiter.wait(for: [marked], timeout: 5), .completed)
+        let wicks = XCTAttachment(screenshot: app.screenshot())
+        wicks.name = "Confirmed yellow and violet wicks"; wicks.lifetime = .keepAlways; add(wicks)
+
         let ticker = app.buttons["Change ticker"]
         remote.press(.left)
         XCTAssertTrue(ticker.hasFocus)
@@ -134,22 +163,25 @@ final class TickerChartUITests: XCTestCase {
         let classes = ["above","below","ask","bid","mid"]
         let prices = [720.04,719.96,720.02,719.98,720.0]
         let sizes = [100,70,50,5,2]
-        func appendFrame(_ payload: [String: Any]) {
-            let body = try! JSONSerialization.data(withJSONObject: payload)
-            if body.count < 126 { reply.append(contentsOf: [0x81, UInt8(body.count)]) }
-            else { reply.append(contentsOf: [0x81,126,UInt8(body.count >> 8), UInt8(body.count & 255)]) }
-            reply.append(body)
-        }
         let events: [[String:Any]] = millis.indices.map { i in
             ["t":"2026-12-07T16:29:59.\(millis[i])Z","atNS":second*1_000_000_000 + Int64(millis[i])*1_000_000,
              "p":prices[i],"s":sizes[i],"x":"Q","quoteClass":classes[i],"side":i % 2 == 0 ? 1 : -1,"seq":i+1,
              "tradeKey":"Q/\(i)","priceEligible":i != 3,"volumeEligible":true]
         }
-        appendFrame(["symbol":"SPY","state":"live","prints":events])
-        appendFrame(["symbol":"SPY","state":"live","quote":["t":"2026-12-07T16:29:59.5Z","bp":719.99,"bs":300,"ap":720.01,"as":45]])
+        reply.append(wireFrame(["symbol":"SPY","state":"live","prints":events]))
+        reply.append(wireFrame(["symbol":"SPY","state":"live","quote":["t":"2026-12-07T16:29:59.5Z","bp":719.99,"bs":300,"ap":720.01,"as":45]]))
         peer.send(content: reply, completion: .contentProcessed { _ in
             peer.receive(minimumIncompleteLength: 1, maximumLength: 4096) { _,_,_,_ in peer.cancel() }
         })
+    }
+
+    private static func wireFrame(_ payload: [String: Any]) -> Data {
+        let body = try! JSONSerialization.data(withJSONObject: payload)
+        var frame = Data([0x81])
+        if body.count < 126 { frame.append(UInt8(body.count)) }
+        else { frame.append(contentsOf: [126, UInt8(body.count >> 8), UInt8(body.count & 255)]) }
+        frame.append(body)
+        return frame
     }
 
     private func fixture() throws -> Data {

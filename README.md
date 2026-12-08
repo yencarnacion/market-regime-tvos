@@ -29,6 +29,8 @@ When an English market alert starts playing, an amber border pulses once and the
 - The client subscribes to `/api/v1/market` over WebSocket. It reconnects on foregrounding or loss of the stream. Last-seen values are marked stale while disconnected. A dash indicates unavailable data. The demo is never substituted for a live connection failure.
 - The Apple TV stays awake while the app is active. The server holds the provider credentials.
 
+On the **Chart** tab, a thick yellow wick and circled plus identify a bullish imbalance reclaim. A thick violet wick and diamond minus identify a bearish reclaim. The previous one-minute candle sets the direction. The next candle must first move the other way, stay within 15% of the previous body measured from its close, and trade back to its own open within the first 15 seconds. The highlight freezes the open and pre-reclaim extreme. A short two-pulse phone ring sounds once on a fresh confirmation, higher for bullish and lower for bearish. The Time & Sales speaker mutes both the ring and regular trade sounds. This TV restores markers it observed previously and starts watching complete opening sequences when its live tape connects.
+
 ## Development
 
 The Xcode project is included. After changing the target or file layout, regenerate it with `xcodegen generate` using the included `project.yml`.

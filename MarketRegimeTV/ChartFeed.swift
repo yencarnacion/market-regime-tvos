@@ -36,6 +36,8 @@ struct TickerFrame: Decodable {
         var volumeEligible: Bool? = nil
         var atNS: Int64? = nil
         var tradeKey: String? = nil
+        var c: [String]? = nil  // SIP sale conditions
+        var z: String? = nil    // listing tape
     }
 
     var change: Double? {
@@ -207,11 +209,26 @@ final class TickerChartFeed: ObservableObject {
     private var source = ""
     private var sync = CandleSync()
     let book = ChartBook()
+    let sound = PrintSound()
+    private var wickDetector: ImbalanceDetector?
+    private var wickArchive = WickArchive()
+    private var wickSeries = ""
+    private(set) var wicks = [Int64: ImbalanceWick]()
 
     func receive(_ packet: LiveTapePacket) {
         guard var next = frame, next.symbol == packet.symbol else { return }
-        if packet.state == "live" { book.accept(packet.quote) }
+        guard packet.state == "live" else { wickDetector = nil; return }
+        book.accept(packet.quote)
+        if wickDetector == nil { wickDetector = ImbalanceDetector(connectedAt: .now) }
         if let prints = packet.prints, !prints.isEmpty {
+            for tick in prints {
+                if let wick = wickDetector?.accept(tick, chart: next), wicks[wick.minute] == nil {
+                    wicks[wick.minute] = wick
+                    if wicks.count > 256, let oldest = wicks.keys.min() { wicks.removeValue(forKey: oldest) }
+                    wickArchive.save(wick, for: wickSeries)
+                    sound.playWick(wick)
+                }
+            }
             sync.apply(prints, to: &next)
             frame = next
         }
@@ -244,6 +261,12 @@ final class TickerChartFeed: ObservableObject {
                     throw ChartIssue("Update Ethan to the version that serves ticker charts.")
                 }
                 if frame?.feed != next.feed || frame?.day != next.day { book.clear() }
+                let series = key + "|" + next.feed
+                if wickSeries != series {
+                    wickSeries = series
+                    wicks = wickArchive.markers(for: series)
+                    wickDetector = nil
+                }
                 book.accept(next.quote)
                 frame = sync.reset(to: next, previous: frame); status = next.notice ?? ""
                 if next.phase == "closed" { delay = 30 }
@@ -273,9 +296,8 @@ struct LiveTapePacket: Decodable {
 final class LiveTapeFeed: ObservableObject {
     @Published private(set) var prints: [TickerFrame.Print] = []
     @Published private(set) var status = "Connecting"
-    private let sound = PrintSound()
 
-    func monitor(address: String, ticker: String, active: Bool, audible: () -> Bool, receive: (LiveTapePacket) -> Void) async {
+    func monitor(address: String, ticker: String, active: Bool, sound: PrintSound, receive: (LiveTapePacket) -> Void) async {
         prints = []
         status = "Connecting"
         guard active, let endpoint = try? ServerEndpoint(address),
@@ -284,6 +306,7 @@ final class LiveTapeFeed: ObservableObject {
         guard let url = parts.url else { return }
         let decoder = MarketSnapshot.wireDecoder()
         while !Task.isCancelled {
+            receive(LiveTapePacket(symbol: ticker, state: "waiting", prints: nil, quote: nil))
             let socket = URLSession.shared.webSocketTask(with: url)
             socket.resume()
             do {
@@ -307,7 +330,7 @@ final class LiveTapeFeed: ObservableObject {
                         guard let ticks = packet.prints, !ticks.isEmpty else { continue }
                         // Preserve execution order even when timestamps coincide.
                         prints = Array((Array(ticks.suffix(9).reversed()) + prints).prefix(9))
-                        if audible() { sound.playBurst(ticks) }
+                        sound.playBurst(ticks)
                     }
                 } onCancel: { socket.cancel(with: .goingAway, reason: nil) }
             } catch {
@@ -321,15 +344,46 @@ final class LiveTapeFeed: ObservableObject {
 
 // A short, ramped cue leaves the video and spoken-alert session under their existing controls.
 @MainActor
-final class PrintSound {
+final class PrintSound: ObservableObject {
+    @Published private(set) var isEnabled: Bool
+    private static let preference = "chartTapeSound"
+    private let defaults: UserDefaults
     private var players: [Int: AVAudioPlayer] = [:]
-
     private var nextCue = 0.0
+    private var rings: [Bool: AVAudioPlayer] = [:]
+
+    init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+        isEnabled = defaults.object(forKey: Self.preference) as? Bool ?? true
+    }
+
+    func toggle() {
+        isEnabled.toggle()
+        if !isEnabled {
+            for ring in rings.values { ring.stop() }
+            for player in players.values { player.stop() }
+            nextCue = 0
+        }
+        defaults.set(isEnabled, forKey: Self.preference)
+    }
+
+    @discardableResult
+    func playWick(_ wick: ImbalanceWick, now: Date = .now) -> Bool {
+        guard isEnabled, abs(now.timeIntervalSince1970 - Double(wick.confirmedMS) / 1000) <= 4 else { return false }
+        let bullish = wick.bullish
+        if rings[bullish] == nil,
+           let url = Bundle.main.url(forResource: bullish ? "WickRingBull" : "WickRingBear", withExtension: "wav") {
+            rings[bullish] = try? AVAudioPlayer(contentsOf: url)
+            rings[bullish]?.volume = 0.72
+        }
+        rings[bullish]?.currentTime = 0
+        return rings[bullish]?.play() ?? false
+    }
 
     @discardableResult
     func playBurst(_ ticks: [TickerFrame.Print]) -> Bool {
         let clock = ProcessInfo.processInfo.systemUptime
-        guard clock >= nextCue else { return false }
+        guard isEnabled, clock >= nextCue else { return false }
         let now = Date()
         guard let trade = ticks.filter({ abs($0.t.timeIntervalSince(now)) <= 4 })
             .max(by: { $0.s < $1.s }) else { return false }

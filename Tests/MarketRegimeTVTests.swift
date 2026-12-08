@@ -434,8 +434,11 @@ extension RegimeClockAndVoiceTests {
 
 final class LiveTapeSoundTests: XCTestCase {
     @MainActor
-    func testFreshTonePlaybackAndBurstLimit() async throws {
-        let sound = PrintSound()
+    func testFreshTradePlaybackBurstLimitAndPersistentMute() async throws {
+        let suite = "LiveTapeSoundTests." + UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let sound = PrintSound(defaults: defaults)
         func tick(_ side: Int, _ age: Double = 0) -> TickerFrame.Print {
             .init(t: Date().addingTimeInterval(-age), p: 100, s: 250, x: "Q", side: side, basis: "tick", seq: nil)
         }
@@ -444,6 +447,20 @@ final class LiveTapeSoundTests: XCTestCase {
         XCTAssertFalse(sound.playBurst([tick(-1)]))
         try await Task.sleep(nanoseconds: 80_000_000)
         XCTAssertTrue(sound.playBurst([tick(-1)]))
+
+        sound.toggle()
+        // Let the burst limiter expire, so only mute can suppress these fresh trades.
+        try await Task.sleep(for: .milliseconds(80))
+        for side in [-1, 0, 1] {
+            XCTAssertFalse(sound.playBurst([tick(side)]))
+        }
+        let reopened = PrintSound(defaults: defaults)
+        XCTAssertFalse(reopened.isEnabled)
+        XCTAssertFalse(reopened.playBurst([tick(1)]))
+
+        sound.toggle()
+        XCTAssertTrue(sound.playBurst([tick(1)]))
+        XCTAssertTrue(PrintSound(defaults: defaults).isEnabled)
     }
 }
 
