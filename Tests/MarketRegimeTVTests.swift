@@ -431,3 +431,18 @@ extension RegimeClockAndVoiceTests {
         XCTFail("Playback state: "+speech.status)
     }
 }
+
+final class LiveTapeSoundTests: XCTestCase {
+    @MainActor
+    func testFreshTonePlaybackAndBurstLimit() async throws {
+        let sound = PrintSound()
+        func tick(_ side: Int, _ age: Double = 0) -> TickerFrame.Print {
+            .init(t: Date().addingTimeInterval(-age), p: 100, s: 250, x: "Q", side: side, basis: "tick", seq: nil)
+        }
+        XCTAssertFalse(sound.playBurst([tick(1, 10)]))
+        XCTAssertTrue(sound.playBurst([tick(1)]))
+        XCTAssertFalse(sound.playBurst([tick(-1)]))
+        try await Task.sleep(nanoseconds: 80_000_000)
+        XCTAssertTrue(sound.playBurst([tick(-1)]))
+    }
+}

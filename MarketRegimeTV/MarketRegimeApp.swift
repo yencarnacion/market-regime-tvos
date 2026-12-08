@@ -40,7 +40,7 @@ struct MarketRegimeApp: App {
     var body: some Scene { WindowGroup { Dashboard() } }
 }
 
-private enum Screen: String, CaseIterable { case overview = "Overview", sectors = "Sectors", markets = "Markets", server = "Server", regime = "Regime" }
+private enum Screen: String, CaseIterable { case overview = "Overview", sectors = "Sectors", markets = "Markets", server = "Server", regime = "Regime", chart = "Chart" }
 private struct Session: Equatable { let active: Bool; let revision: Int }
 
 struct Dashboard: View {
@@ -92,32 +92,9 @@ struct Dashboard: View {
                         }.frame(width: 520)
                     }
                 }
-                Spacer(minLength: 12)
-                Rectangle().fill(Ink.border).frame(height: 1.5).padding(.bottom, 10)
-                HStack(spacing: 15) {
-                    if showsVideo && canCycle {
-                        HStack(spacing: 12) {
-                            cardArrow(forward: false)
-                            Text(slide.rawValue).font(.system(size: 28, weight: .semibold))
-                                .frame(width: 180)
-                            cardArrow(forward: true)
-                        }.focusSection()
-                    }
-                    if !showsVideo || !canCycle || feed.state != .receiving || !feedIssues.isEmpty {
-                        Image(systemName: "waveform.path.ecg").foregroundStyle(Ink.mint)
-                        Text(footer).font(.system(size: 24, weight: .medium)).foregroundStyle(Ink.muted)
-                            .lineLimit(1)
-                    }
-                    Spacer()
-                    if !showsVideo {
-                        Button { videoMuted.toggle() } label: { VideoMuteLabel(muted: videoMuted) }
-                            .buttonStyle(RemoteStyle()).accessibilityIdentifier("videoMute")
-                    }
-                    if screen == .overview && detailSymbol == nil && canCycle {
-                        Button(hold ? "Resume rotation" : "Hold view · \(interval)s") { hold.toggle() }
-                            .buttonStyle(RemoteStyle(selected:hold))
-                    }
-                    NewYorkClock().padding(.leading, 16)
+                if screen != .chart {
+                    Spacer(minLength: 12)
+                    footerRow(chart: nil)
                 }
             }
             .padding(.horizontal, 84).padding(.vertical, 55)
@@ -136,6 +113,7 @@ struct Dashboard: View {
             .onChange(of: feed.state) { _, state in
                 if state == .receiving && !openedLive && feed.snapshot?.session != nil {
                     openedLive = true
+                    guard screen == .overview else { return }
                     select(.overview)
                     slide = .regime
                     navFocus = .overview
@@ -165,6 +143,39 @@ struct Dashboard: View {
             .onExitCommand(perform: screen == .overview && detailSymbol == nil && slide == .benchmarks ? nil : { select(.overview); navFocus = .overview })
     }
 
+    private func footerRow(chart: TickerFrame?) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Rectangle().fill(Ink.border).frame(height: 1.5).padding(.bottom, 10)
+            HStack(spacing: 15) {
+                if showsVideo && canCycle {
+                    HStack(spacing: 12) {
+                        cardArrow(forward: false)
+                        Text(slide.rawValue).font(.system(size: 28, weight: .semibold))
+                            .frame(width: 180)
+                        cardArrow(forward: true)
+                    }.focusSection()
+                }
+                if let chart {
+                    ChartSessionRange(frame: chart)
+                } else if !showsVideo || !canCycle || feed.state != .receiving || !feedIssues.isEmpty {
+                    Image(systemName: "waveform.path.ecg").foregroundStyle(Ink.mint)
+                    Text(footer).font(.system(size: 24, weight: .medium)).foregroundStyle(Ink.muted)
+                        .lineLimit(1)
+                }
+                if chart == nil { Spacer() }
+                if !showsVideo {
+                    Button { videoMuted.toggle() } label: { VideoMuteLabel(muted: videoMuted) }
+                        .buttonStyle(RemoteStyle()).accessibilityIdentifier("videoMute")
+                }
+                if screen == .overview && detailSymbol == nil && canCycle {
+                    Button(hold ? "Resume rotation" : "Hold view · \(interval)s") { hold.toggle() }
+                        .buttonStyle(RemoteStyle(selected:hold))
+                }
+                NewYorkClock().padding(.leading, 16)
+            }
+        }
+    }
+
     private var showsVideo: Bool {
         screen == .overview && detailSymbol == nil
     }
@@ -186,6 +197,7 @@ struct Dashboard: View {
             }
         case .sectors: SectorBoard(feed: feed)
         case .regime: RegimeBoard(feed: feed)
+        case .chart: TickerChartScreen(address: feed.address, footer: footerRow(chart:))
         case .markets: MarketsScreen(feed: feed)
         case .server: ServerScreen(feed: feed) { select(.overview); navFocus = .overview }
         }
