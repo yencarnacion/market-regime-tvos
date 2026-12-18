@@ -1,3 +1,4 @@
+import SwiftUI
 import XCTest
 @testable import MarketRegimeTV
 
@@ -514,5 +515,32 @@ final class CandleSyncTests: XCTestCase {
         func spread(_ b: Double,_ a: Double) -> Double? { ChartQuote(t:.now,bp:b,ap:a,bs:100,as:10).spread }
         XCTAssertEqual(spread(10,10.02) ?? -1,0.02,accuracy:0.0000001)
         XCTAssertEqual(spread(10,10),0); XCTAssertNil(spread(10,0)); XCTAssertNil(spread(0,10)); XCTAssertNil(spread(10.02,10))
+    }
+}
+
+final class QuoteLayoutTests: XCTestCase {
+    @MainActor func testStableSizeForMissingSmallLargeAndHeldQuotes() {
+        let time = Date()
+        let quotes: [ChartQuote?] = [
+            nil,
+            ChartQuote(t: time, bp: 9, ap: 9.01, bs: 1, as: 20),
+            ChartQuote(t: time, bp: 700.1234, ap: 700.1278, bs: 1234567, as: 9999999),
+            ChartQuote(t: time.addingTimeInterval(-60), bp: 123456.78, ap: 123456.80, bs: 0, as: 1)
+        ]
+        for width in [CGFloat(1000)] {
+            for textSize: DynamicTypeSize in [.large, .accessibility2] {
+                let sizes = quotes.map { quote in
+                    let book = ChartBook()
+                    book.accept(quote)
+                    let view = LevelOneHeader(book: book).environment(\.dynamicTypeSize, textSize).fixedSize()
+                    return UIHostingController(rootView: view).sizeThatFits(in: CGSize(width: width, height: 800))
+                }
+                XCTAssertGreaterThan(sizes[0].height, 0)
+                for size in sizes.dropFirst() {
+                    XCTAssertEqual(size.width, sizes[0].width, accuracy: 0.5)
+                    XCTAssertEqual(size.height, sizes[0].height, accuracy: 0.5)
+                }
+            }
+        }
     }
 }

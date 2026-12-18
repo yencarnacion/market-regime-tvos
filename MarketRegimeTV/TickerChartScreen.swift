@@ -51,7 +51,7 @@ struct TickerChartScreen<Footer: View>: View {
                     }
                 }
                     .buttonStyle(RemoteStyle()).accessibilityLabel("Chart window, \(minutes) minutes")
-            }.frame(height: 60).focusSection()
+            }.lineLimit(1).frame(height: 60).focusSection()
             if let f = frame {
                 HStack(alignment: .top, spacing: 20) {
                     VStack(alignment: .leading, spacing: 12) {
@@ -194,7 +194,7 @@ struct ChartSessionRange: View {
     }
 }
 
-private struct LevelOneHeader: View {
+struct LevelOneHeader: View {
     @ObservedObject var book: ChartBook
 
     private func price(_ p: Double) -> String {
@@ -207,11 +207,12 @@ private struct LevelOneHeader: View {
         return price(p) + " × " + (shares.map(Format.count) ?? "—")
     }
 
-    private func metric(_ title: String, _ value: String) -> some View {
+    private func metric(_ title: String, _ value: String, width: CGFloat) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(title).font(.system(size: 18, weight: .semibold)).foregroundStyle(Ink.muted)
-            Text(value).font(valueFont(23))
-        }.lineLimit(1).accessibilityElement(children: .combine)
+            Text(value).font(valueFont(23)).minimumScaleFactor(0.68)
+        }.lineLimit(1).frame(width: width, alignment: .leading)
+            .accessibilityElement(children: .combine)
     }
 
     var body: some View {
@@ -219,9 +220,9 @@ private struct LevelOneHeader: View {
             let q = book.quote
             let held = q.map { clock.date.timeIntervalSince($0.t) > 30 } ?? false
             HStack(spacing: 16) {
-                metric("Bid × shares", side(q?.bp, q?.bs))
-                metric("Ask × shares", side(q?.ap, q?.as))
-                metric(held ? "Spread · held" : "Spread", q?.spread.map { "$" + price($0) } ?? "—")
+                metric("Bid × shares", side(q?.bp, q?.bs), width: 212)
+                metric("Ask × shares", side(q?.ap, q?.as), width: 212)
+                metric(held ? "Spread · held" : "Spread", q?.spread.map { "$" + price($0) } ?? "—", width: 124)
             }
             .accessibilityHint(q.map { "Quote from " + Format.when($0.t) } ?? "Waiting for a quote")
         }
